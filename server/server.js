@@ -17,7 +17,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
   const lobbies = new Map(), clients = new Map(), tokens = new Map(), lastGame = new Map(); let nextId = 1; // lastGame: stable player key (pid) -> code of the lobby they most recently entered
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.4 (lobby return, instant rejoin after refresh, abandon game)'); }
+    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.5 (lobby return, instant rejoin, abandon game, quick lobby cleanup)'); }
     if (p === '/') p = '/index.html';
     const f = path.normalize(path.join(root, p));
     if (!f.startsWith(path.normalize(root)) || f.includes(`${path.sep}server${path.sep}`) || f.includes('node_modules')) { res.writeHead(403); return res.end('forbidden'); }
@@ -117,7 +117,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
       const L = c.lobby && lobbies.get(c.lobby);
       if (!L || !grace || (!c.returning && (code === 1000 || code === 1001 || code === 1005))) return forget(c); // clean close = the player left; anything else = a dropped connection, hold the seat
       c.dropped = true; c.ws = null; for (const id of L.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} lost connection` }); pushLobby(L);
-      c.timer = setTimeout(() => { if (c.dropped) { const l2 = c.lobby && lobbies.get(c.lobby); if (l2) for (const id of l2.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} timed out` }); forget(c); } }, grace);
+      c.timer = setTimeout(() => { if (c.dropped) { const l2 = c.lobby && lobbies.get(c.lobby); if (l2) for (const id of l2.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} timed out` }); forget(c); } }, L.started ? grace : Math.min(grace, 6000)); /* a waiting lobby does not hold seats for long */
     });
   });
   const hb = setInterval(() => { for (const c of clients.values()) { if (!c.ws) continue; if (!c.alive) { c.ws.terminate(); continue; } c.alive = false; try { c.ws.ping(); } catch (e) { /* ignore */ } } }, heartbeat);

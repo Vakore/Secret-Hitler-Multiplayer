@@ -918,7 +918,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     refresh: () => mpList(),
     lobStart: () => { Net.send({ t: 'look', look: SET.look }); Net.send({ t: 'start' }); },
     lobLeave: () => { if (window.VoiceNet) VoiceNet.stop(); Net.send({ t: 'leave' }); stack = []; screen = ''; show('multi'); },
-    resume: () => togglePause(), leave: () => { try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } location.href = location.pathname; },
+    resume: () => togglePause(), leave: () => { try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } if (Net.lobby) { Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 120); } else location.href = location.pathname; },
   };
   menuEl.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; initSound(); Sound.play('click');
@@ -989,6 +989,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   show('main', false); menuEl.classList.add('on');
   if (SET.mpName) $('mpName').value = SET.mpName; if (SET.srv) $('mpServer').value = SET.srv;
   ['pointerdown', 'keydown', 'touchend'].forEach((ev) => addEventListener(ev, () => { if (window.VoiceNet && VoiceNet.ctx && VoiceNet.ctx.state === 'suspended') VoiceNet.ctx.resume().catch(() => {}); }, { passive: true }));
+  /* closing the tab while waiting in a lobby leaves it right away (in a started game the seat stays rejoinable) */
+  addEventListener('pagehide', () => { if (!inGame && Net.lobby && window.VoiceNet) { try { Net.send({ t: 'leave', final: true }); Net.ws && Net.ws.close(1000); } catch (e) { /* ignore */ } } });
   const inGameFlag = () => { try { return sessionStorage.getItem('shIn') === '1'; } catch (e) { return false; } };
   const backTo = (() => { try { const v = sessionStorage.getItem('shBack'); sessionStorage.removeItem('shBack'); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
   if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { const f = Net.on('resume-failed', () => { Net.off('resume-failed', f); if (backTo.code) Net.send({ t: 'join', code: backTo.code }); }); Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows

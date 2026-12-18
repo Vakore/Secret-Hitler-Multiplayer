@@ -5,10 +5,18 @@
   function VoiceChat(opt) {
     opt = opt || {};
     const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(root.SH_ICE || [], { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }); // the TURN relay is a free public one, used only when a direct connection is impossible
+    /* output mode: 'wa' = WebAudio (volume + left/right panning + level meter), 'el' = plain audio element (simplest and cleanest on many phones, no panning) */
+    const touch = !!(root.matchMedia && root.matchMedia('(pointer:coarse)').matches);
+    V.mode = (() => { try { const s = root.localStorage.getItem('shvmode'); if (s === 'wa' || s === 'el') return s; } catch (e) { /* ignore */ } return touch ? 'el' : 'wa'; })();
     const early = new Map(); let net = null, stream = null, me = 0, offF = null, recF = null;
     const RTC = () => opt.RTCPeerConnection || root.RTCPeerConnection;
     function getCtx() { if (!V.ctx) { const AC = root.AudioContext || root.webkitAudioContext; V.ctx = new AC(); } if (V.ctx.state === 'suspended') V.ctx.resume().catch(() => {}); return V.ctx; }
     function kill(id) { const p = V.peers.get(id); if (!p) return; V.peers.delete(id); try { p.pc.close(); } catch (e) { /* */ } try { p.src && p.src.disconnect(); p.gain && p.gain.disconnect(); } catch (e) { /* */ } if (p.el) { p.el.srcObject = null; } }
+    /* phones: WebAudio can stay suspended (or never pull the remote stream) until a tap. While it is not running, let the plain audio element play the voice instead, so people are never silent. */
+    const fallback = () => { if (V.mode !== 'wa') return; const run = V.ctx && V.ctx.state === 'running'; for (const p of V.peers.values()) { if (!p.el || !p.got) continue; if (run) { if (!p.el.muted) p.el.muted = true; } else { p.el.muted = false; p.el.volume = Math.max(0, Math.min(1, p.vol)); if (p.el.paused && p.el.play) p.el.play().catch(() => {}); } } };
+    V.audioState = () => (V.ctx ? V.ctx.state : 'none');
+    if (root.setInterval) root.setInterval(fallback, 600);
+    if (root.addEventListener) ['pointerdown', 'keydown', 'touchend'].forEach((ev) => root.addEventListener(ev, () => { if (V.ctx && V.ctx.state !== 'running') V.ctx.resume().catch(() => {}); for (const p of V.peers.values()) if (p.el && p.el.paused && p.el.play) p.el.play().catch(() => {}); }, { passive: true }));
     function make(id) {
       kill(id); const pc = new (RTC())({ iceServers: ICE }), p = { id, pc, vol: 1, gain: null, an: null, src: null, el: null, pend: [], remote: false, state: 'new', got: false };
       V.peers.set(id, p);
@@ -17,8 +25,11 @@
       pc.onconnectionstatechange = () => { p.state = pc.connectionState; if (opt.onState) opt.onState(id, p.state); if (p.state === 'failed' && V.active && me < id) setTimeout(() => V.active && V.peers.get(id) === p && offer(id), 500); };
       pc.ontrack = (e) => {
         const ms = e.streams[0] || new root.MediaStream([e.track]); p.got = true;
-        p.el = root.document ? root.document.createElement('audio') : null; if (p.el) { p.el.srcObject = ms; p.el.muted = true; p.el.play && p.el.play().catch(() => {}); } // Chromium only delivers remote WebRTC audio to WebAudio if the stream is also attached to a media element
-        const c = getCtx(); p.src = c.createMediaStreamSource(ms); p.gain = c.createGain(); p.gain.gain.value = p.vol; p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.gain); p.gain.connect(p.an); if (c.createStereoPanner) { p.pan = c.createStereoPanner(); p.pan.pan.value = p.panV || 0; p.gain.connect(p.pan); p.pan.connect(c.destination); } else p.gain.connect(c.destination);
+        p.el = root.document ? root.document.createElement('audio') : null;
+        if (V.mode === 'el' && p.el) { p.el.srcObject = ms; p.el.muted = false; p.el.volume = Math.max(0, Math.min(1, p.vol)); p.el.play && p.el.play().catch(() => {}); return; }
+        if (p.el) { p.el.srcObject = ms; p.el.muted = true; p.el.play && p.el.play().catch(() => {}); } // Chromium only delivers remote WebRTC audio to WebAudio if the stream is also attached
+        const c = getCtx(); p.src = c.createMediaStreamSource(ms); p.gain = c.createGain(); p.gain.gain.value = p.vol; p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.gain); p.gain.connect(p.an);
+        if (c.createStereoPanner) { p.pan = c.createStereoPanner(); p.pan.pan.value = p.panV || 0; p.gain.connect(p.pan); p.pan.connect(c.destination); } else p.gain.connect(c.destination);
       };
       return p;
     }
@@ -44,7 +55,8 @@
     V.sync = function (ids) { V.want = ids.slice(); for (const id of [...V.peers.keys()]) if (!ids.includes(id)) kill(id); for (const id of ids) if (me < id && (!V.peers.has(id) || V.peers.get(id).state === 'failed' || V.peers.get(id).state === 'closed')) offer(id); };
     V.stop = function () { V.active = false; for (const id of [...V.peers.keys()]) kill(id); if (net) { if (offF) net.off('rtc', offF); if (recF) net.off('reconnected', recF); } offF = recF = null; };
     V.setPan = (id, v) => { const p = V.peers.get(id); if (p) { p.panV = v; if (p.pan) p.pan.pan.value = v; } }; // -1 = left ear, +1 = right ear
-    V.setVolume = (id, v) => { const p = V.peers.get(id); if (p) { p.vol = v; if (p.gain) p.gain.gain.value = v; } };
+    V.setVolume = (id, v) => { const p = V.peers.get(id); if (p) { p.vol = v; if (p.gain) p.gain.gain.value = v; else if (V.mode === 'el' && p.el) p.el.volume = Math.max(0, Math.min(1, v)); } };
+    V.setMode = function (m) { V.mode = m === 'el' ? 'el' : 'wa'; try { root.localStorage.setItem('shvmode', V.mode); } catch (e) { /* ignore */ } if (!V.active) return; for (const id of [...V.peers.keys()]) { if (me < id) offer(id); else net.send({ t: 'rtc', to: id, data: { k: 'reset' } }); } };
     /* 0..1 loudness of a remote player right now (for a speaking indicator) */
     V.level = (id) => { const p = V.peers.get(id); if (!p || !p.an) return 0; const b = new Uint8Array(p.an.fftSize); p.an.getByteTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) { const x = (b[i] - 128) / 128; s += x * x; } return Math.sqrt(s / b.length); };
     V.state = (id) => { const p = V.peers.get(id); return p ? p.state : 'none'; };

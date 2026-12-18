@@ -534,7 +534,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     /* positional voice: while both of you are alive, volume falls off with the distance between your seats. The two farthest seats of a 10-player table hear each other 22% quieter. Dead players and the lobby hear everyone at full volume. */
     const dRef = (() => { const s = seatLayout(10); let m = 1e-6; for (const a of s) for (const b of s) m = Math.max(m, Math.hypot(a.x - b.x, a.z - b.z)); return m; })();
     /* directional voice: players on your right come through the right ear, players on your left through the left (alive players in game only; the lobby and the dead hear centred audio) */
-    const panOf = (i) => { if (!(G.alive[0] && G.alive[i])) return 0; const s = SEAT[0], dx = SEAT[i].x - s.x, dz = SEAT[i].z - s.z, d = Math.hypot(dx, dz) || 1, fx = Math.sin(s.yaw), fz = Math.cos(s.yaw); return Math.max(-1, Math.min(1, PANSIGN * (dx * fz - dz * fx) / d)); };
+    const panOf = (i) => { if (!(G.alive[0] && G.alive[i])) return 0; const s = SEAT[0], dx = SEAT[i].x - s.x, dz = SEAT[i].z - s.z, d = Math.hypot(dx, dz) || 1, wy = s.yaw + cam.yaw + (cam.jaw || 0), fx = Math.sin(wy), fz = Math.cos(wy); return Math.max(-1, Math.min(1, PANSIGN * (dx * fz - dz * fx) / d)); };
     const PANSIGN = -1; // camera right = forward x up = (-fz, fx)
     const proximity = (i) => (G.alive[0] && G.alive[i] ? Math.max(0.5, 1 - 0.22 * Math.hypot(SEAT[0].x - SEAT[i].x, SEAT[0].z - SEAT[i].z) / dRef) : 1);
     const VOICE = Array.from({ length: N }, () => ({ vol: 1, mute: false })); let vOpen = -1, vCursor = 0;
@@ -701,6 +701,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       if (window.VoiceNet) { // peer-to-peer voice with every human at the table
         const others = () => gids.filter((id, g) => g !== SY.me && !gone.has(toL(g)));
         VoiceNet.start(Net, Mic.stream, Net.id, others());
+        const pt = setInterval(() => { if (!inGame) { clearInterval(pt); return; } for (let i = 1; i < N; i++) { const g = toG(i); if (g < SY.K && VOICE[i]) VoiceNet.setPan(gids[g], panOf(i)); } }, 100); /* pan follows the camera */
         const vt = setInterval(() => { if (!inGame) { clearInterval(vt); VoiceNet.stop(); return; } for (let i = 1; i < N; i++) { const g = toG(i); if (g < SY.K) { const v = VOICE[i]; VoiceNet.setVolume(gids[g], v.mute || (!G.alive[i] && G.alive[0]) ? 0 : v.vol * proximity(i)); VoiceNet.setPan(gids[g], panOf(i)); } } VoiceNet.sync(others()); }, 700);
       }
       Net.on('reconnecting', () => toast('Connection lost - reconnecting...')); Net.on('reconnected', () => toast('Reconnected')); Net.on('lost', () => toast('Could not reconnect - playing offline'));

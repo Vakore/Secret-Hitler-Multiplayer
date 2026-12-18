@@ -4,7 +4,7 @@
   'use strict';
   function VoiceChat(opt) {
     opt = opt || {};
-    const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }];
+    const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }]; // the TURN relay is a free public one, used only when a direct connection is impossible
     const early = new Map(); let net = null, stream = null, me = 0, offF = null, recF = null;
     const RTC = () => opt.RTCPeerConnection || root.RTCPeerConnection;
     function getCtx() { if (!V.ctx) { const AC = root.AudioContext || root.webkitAudioContext; V.ctx = new AC(); } if (V.ctx.state === 'suspended') V.ctx.resume().catch(() => {}); return V.ctx; }

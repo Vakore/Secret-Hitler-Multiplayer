@@ -875,11 +875,12 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     $('lobInfo').textContent = `${L.pub ? 'Public' : 'Private'} · ${L.players.length}/${L.max} players · turn limit ${L.turn ? L.turn + 's' : 'off'}`;
     $('lobPlayers').innerHTML = L.players.map((p) => `<div>${esc(p.name)}${p.id === L.host ? ' <i>(host)</i>' : ''}${p.id === Net.id ? ' <i>(you)</i>' : ''}</div>`).join('');
     const host = L.host === Net.id; $('lobStart').hidden = !host; $('lobWait').hidden = host;
+    if (window.VoiceNet) { const ids = L.players.filter((p) => p.id !== Net.id && p.online !== false).map((p) => p.id); if (VoiceNet.active) VoiceNet.sync(ids); else VoiceNet.start(Net, Mic.stream, Net.id, ids); } // voice works in the lobby too
   });
   Net.on('chat', (m) => { if (screen === 'lobby') lobLog(m.name, m.text); });
   Net.on('sys', (m) => { if (screen === 'lobby') lobLog('', '* ' + m.text); });
   Net.on('start', (m) => { if (inGame) return; const ids = m.ids || [], K = ids.length, mi = Math.max(0, ids.indexOf(Net.id)); startGame(Math.max(5, K), { mp: true, rejoin: !!m.rejoin, sync: { me: mi, K, gnames: m.names, gids: ids, seed: m.seed, log: m.log || [], looks: m.looks || [] } }); });
-  Net.on('close', () => { if (screen === 'lobby') { stack = []; screen = ''; show('multi'); note('Disconnected from the server.'); } });
+  Net.on('close', () => { if (screen === 'lobby') { if (window.VoiceNet) VoiceNet.stop(); stack = []; screen = ''; show('multi'); note('Disconnected from the server.'); } });
   $('lobIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = $('lobIn').value.trim(); if (t) Net.send({ t: 'chat', text: t }); $('lobIn').value = ''; } });
   const acts = {
     startSingle: () => startGame(stepVal('stS'), { role: seg('segRole') }),
@@ -892,7 +893,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     joinCode: async () => { const c = $('joinCode').value.trim(); if (!c) return note('Enter a lobby code first.'); if (!(await mpConnect())) return; Net.send({ t: 'join', code: c }); },
     refresh: () => mpList(),
     lobStart: () => { Net.send({ t: 'look', look: SET.look }); Net.send({ t: 'start' }); },
-    lobLeave: () => { Net.send({ t: 'leave' }); stack = []; screen = ''; show('multi'); },
+    lobLeave: () => { if (window.VoiceNet) VoiceNet.stop(); Net.send({ t: 'leave' }); stack = []; screen = ''; show('multi'); },
     resume: () => togglePause(), leave: () => { location.href = location.pathname; },
   };
   menuEl.addEventListener('click', (e) => {

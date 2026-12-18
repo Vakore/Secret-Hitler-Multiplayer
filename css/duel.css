@@ -147,3 +147,4 @@ body.touchui.ingame #title{width:auto!important;max-width:92vw;padding:4px 12px;
 #roster .rp b{display:block;font-size:clamp(10px,1.9vw,16px);color:#f2e8cc;font-weight:600}#roster .rp i{display:block;font-style:normal;font-size:clamp(9px,1.6vw,13px);letter-spacing:.08em;text-transform:uppercase}
 #roster .L i{color:#7fb6ff}#roster .F i{color:#ff8a6a}#roster .H i{color:#ff3b30;font-weight:700}#roster .me b{color:#ffd86a;text-decoration:underline}
 body.over #result{top:10%!important}body.over #end{top:90%!important}
+#ver{position:fixed;right:10px;bottom:6px;z-index:25;font-size:11px;letter-spacing:.06em;color:#7a7a7a;pointer-events:none;user-select:none}body.ingame #ver{display:none}

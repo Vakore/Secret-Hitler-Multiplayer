@@ -7,7 +7,9 @@ const { WebSocketServer } = require('ws');
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.md': 'text/plain; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
 const int = (v, hi) => Math.max(0, Math.min(hi, v | 0));
-const cleanLook = (l) => (l && typeof l === 'object' ? { hat: l.hat === 'none' ? 'none' : 'fedora', must: !!l.must, suit: int(l.suit, 9), tie: int(l.tie, 9), shirt: int(l.shirt, 9) } : null);
+const LK = { costume: ['none', 'napoleon', 'churchill', 'fdr', 'degaulle', 'monty', 'raf', 'gi', 'soviet', 'navy', 'noir', 'lincoln'], hat: ['none', 'fedora', 'homburg', 'stovepipe', 'bicorne', 'kepi', 'beret', 'ushanka', 'helmet', 'navy', 'flying'], hair: ['none', 'slick', 'sidepart', 'crop', 'napoleon', 'fringe', 'wave', 'buzz', 'wild'], must: ['none', 'pencil', 'chevron', 'handlebar', 'walrus', 'imperial', 'horseshoe', 'chinstrap'] };
+const oneOf = (v, list, d) => (list.includes(v) ? v : d);
+const cleanLook = (l) => (l && typeof l === 'object' ? { costume: oneOf(l.costume, LK.costume, 'none'), hat: oneOf(l.hat, LK.hat, 'fedora'), hair: oneOf(l.hair, LK.hair, 'crop'), hairCol: int(l.hairCol, 6), must: l.must === true ? 'pencil' : oneOf(l.must, LK.must, 'none'), suit: int(l.suit, 9), tie: int(l.tie, 9), shirt: int(l.shirt, 9) } : null);
 const clean = (s, n) => String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, n);
 const CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 

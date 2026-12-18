@@ -225,6 +225,8 @@ class World {
     const suit = !!look.suit, K = look.suitCol || [0.075, 0.075, 0.085];
     const d = (mesh, M, c, ex) => o.flat ? r.draw(mesh, M, { tint: [o.flat[0], o.flat[1], o.flat[2], 1], emis: 1, noDepthWrite: true }) : r.draw(mesh, M, Object.assign({ tint: [c[0], c[1], c[2], 1], spec: suit && c.dark ? 0.12 : 0.12 }, ex));
     if (suit) { for (const k of ['shirt', 'pants', 'shoes', 'hair']) { const v = k === 'shirt' ? shirt : k === 'pants' ? pants : k === 'shoes' ? shoes : hair; v[0] = K[0]; v[1] = K[1]; v[2] = K[2]; v.dark = true; } }
+    const fit = look.fit;
+    if (fit && fit.coat) { shirt.splice(0, 3, ...fit.coat); pants.splice(0, 3, ...fit.pants); shoes.splice(0, 3, ...fit.shoes); }
     const base = M4.mul(seatM, M4.mul(M4.S(sc), M4.T(0, 0.58 / sc, -0.02)));
     if (o.out) o.out.base = base;
     const sl = (o.slump || 0) - (o.kick || 0) * 0.9, ubase = Math.abs(sl) > 0.001 ? M4.mul(base, M4.RX(sl)) : base;
@@ -233,7 +235,8 @@ class World {
     let cur = ubase;
     const BL = !!look.blocky, blk = [0.09, 0.09, 0.1]; blk.dark = true;
     if (BL) { skin.splice(0, 3, ...blk); skin.dark = true; }
-    if (BL && o.hideHead) { /* own body is invisible in first person */ } else if (BL) { d(A.bbox, M4.mul(ubm, M4.mul(M4.T(0, 0.2, 0), M4.S(0.44, 0.44, 0.25))), shirt); d(A.bbox, M4.mul(bm, M4.mul(M4.T(0, -0.04, 0), M4.S(0.42, 0.14, 0.25))), pants); d(A.vshirt, ubm, look.shirtCol || [0.92, 0.92, 0.9], { spec: 0.1 }); d(A.kite, ubm, look.tieCol || [0.7, 0.08, 0.08], { spec: 0.1 }); }
+    if (BL && o.hideHead) { /* own body is invisible in first person */ } else if (BL) { d(A.bbox, M4.mul(ubm, M4.mul(M4.T(0, 0.2, 0), M4.S(0.44, 0.44, 0.25))), shirt); d(A.bbox, M4.mul(bm, M4.mul(M4.T(0, -0.04, 0), M4.S(0.42, 0.14, 0.25))), pants); if (!(fit && fit.ownShirt)) { d(A.vshirt, ubm, look.shirtCol || [0.92, 0.92, 0.9], { spec: 0.1 }); d(A.kite, ubm, look.tieCol || [0.7, 0.08, 0.08], { spec: 0.1 }); }
+      if (fit) for (const p of fit.torso) d(A.bbox, M4.mul(ubm, M4.mul(M4.T(p.t[0], p.t[1], p.t[2]), M4.S(p.s[0], p.s[1], p.s[2]))), p.c); }
     else { d(A.torso[bk], ubm, shirt); d(A.hips[bk], bm, pants); d(A.neck, ubm, skin); }
     const ball = (P, rad, c) => BL ? d(A.bbox, M4.mul(cur, M4.mul(M4.T(P[0], P[1], P[2]), M4.S(rad * 1.7))), c) : d(A.ball, M4.mul(cur, M4.mul(M4.T(P[0], P[1], P[2]), M4.S(rad))), c);
     const seg = (P0, P1, rad, c) => BL ? d(A.bseg, this.limbM(cur, P0, P1, rad * 1.15), c) : d(A.seg, this.limbM(cur, P0, P1, rad), c);
@@ -283,11 +286,12 @@ class World {
     d(mt, headM, [0.5, 0.13, 0.14]); if (look.face === 'grin') d(A.teeth, headM, [1, 1, 1]);
     }
     const hat = look.hat;
-    if (BL && hat === 'fedora') { const hc = K.map((v) => v * 0.95); hc.dark = true; d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.82, 0), M4.S(0.36, 0.025, 0.36))), hc); d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.865, 0), M4.S(0.25, 0.07, 0.25))), hc); d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.838, 0), M4.S(0.255, 0.018, 0.255))), [0.36, 0.38, 0.3]); }
+    if (BL && fit) { for (const p of fit.head) d(A.bbox, M4.mul(headM, M4.mul(M4.T(p.t[0], p.t[1], p.t[2]), M4.S(p.s[0], p.s[1], p.s[2]))), p.c); }
+    else if (BL && hat === 'fedora') { const hc = K.map((v) => v * 0.95); hc.dark = true; d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.82, 0), M4.S(0.36, 0.025, 0.36))), hc); d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.865, 0), M4.S(0.25, 0.07, 0.25))), hc); d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.838, 0), M4.S(0.255, 0.018, 0.255))), [0.36, 0.38, 0.3]); }
     else if (hat === 'fedora') { const fc = suit ? K : [0.32, 0.25, 0.18]; fc.dark = suit; d(A.fedoraB, headM, fc); d(A.fedoraBand, headM, suit ? [0.13, 0.13, 0.14] : [0.12, 0.08, 0.06]); }
     else if (hat === 'tophat') { d(A.topB, headM, [0.1, 0.1, 0.12]); d(A.topBand, headM, [0.7, 0.15, 0.16]); }
     else if (hat === 'beret') d(A.beret, headM, [0.6, 0.12, 0.18]); else if (hat === 'flat') d(A.flat, headM, [0.45, 0.4, 0.34]);
-    if (BL && look.mustache) { const mc = [0.05, 0.035, 0.03]; mc.dark = true; d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.625, 0.134), M4.S(0.13, 0.032, 0.014))), mc); }
+    if (BL && look.mustache && !fit) { const mc = [0.05, 0.035, 0.03]; mc.dark = true; d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.625, 0.134), M4.S(0.13, 0.032, 0.014))), mc); }
     if (BL && look.glasses) { const gc = [0.02, 0.02, 0.025]; gc.dark = true; d(A.bbox, M4.mul(headM, M4.mul(M4.T(0, 0.69, 0.133), M4.S(0.22, 0.035, 0.012))), gc); }
     else if (look.glasses) { d(A.glasses, headM, [0.06, 0.06, 0.07]); r.draw(A.lens, headM, { tint: [0.7, 0.85, 1, 0.3], noDepthWrite: true }); }
     if (look.tie === 'tie' && !BL) d(A.tie[bk], ubm, suit ? Object.assign([0.02, 0.02, 0.025], { dark: true }) : [0.72, 0.13, 0.15]); else if (look.tie === 'bow') d(A.bow[bk], ubm, [0.1, 0.1, 0.16]);

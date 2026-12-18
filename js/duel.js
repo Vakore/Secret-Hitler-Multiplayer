@@ -91,8 +91,10 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     toggle() { if (!this.stream) { toast(this.err || 'No microphone enabled (open Multiplayer to enable it)'); return; } this.on = !this.on; this.stream.getAudioTracks().forEach((t) => { t.enabled = this.on; }); toast(this.on ? 'Microphone on' : 'Microphone muted'); this.ui(); },
     ui() { const e = $('micind'); e.className = this.stream ? (this.on ? 'on' : 'off') : 'none'; e.textContent = this.stream ? (this.on ? 'MIC ON' : 'MIC OFF') : 'NO MIC'; e.title = 'M toggles the microphone'; } };
   let mHeld = false, time = 0, paused = false, menuOn = true, inGame = false;
-  const SET = Object.assign({ vol: 0.8, sens: 1, dbg: false, turn: 40, srv: '', look: { hat: 'fedora', must: false, suit: 0, tie: 0, shirt: 0 } }, (() => { try { return JSON.parse(localStorage.getItem('shset') || '{}'); } catch (e) { return {}; } })());
-  const lookFrom = (c) => Object.assign({}, LOOK, { hat: c.hat === 'none' ? 'none' : 'fedora', mustache: !!c.must, suitCol: SUITS[c.suit | 0][1], tieCol: TIES[c.tie | 0][1], shirtCol: SHIRTS[c.shirt | 0][1], glasses: false });
+  const SET = Object.assign({ vol: 0.8, sens: 1, dbg: false, turn: 40, srv: '', look: { costume: 'none', hat: 'fedora', hair: 'crop', hairCol: 1, must: 'none', suit: 0, tie: 0, shirt: 0 } }, (() => { try { return JSON.parse(localStorage.getItem('shset') || '{}'); } catch (e) { return {}; } })());
+  SET.look = Object.assign({ costume: 'none', hat: 'fedora', hair: 'crop', hairCol: 1, must: 'none', suit: 0, tie: 0, shirt: 0 }, SET.look); if (SET.look.must === true) SET.look.must = 'pencil'; else if (SET.look.must === false) SET.look.must = 'none';
+  const NUMK = { suit: 1, tie: 1, shirt: 1, hairCol: 1 }, lv = (k, v) => (NUMK[k] ? +v : v);
+  const lookFrom = (c) => Object.assign({}, LOOK, { fit: Outfits.fit({ costume: c.costume, hat: c.hat, hair: c.hair, hairCol: c.hairCol, must: c.must === true ? 'pencil' : c.must === false ? 'none' : c.must }), suitCol: SUITS[c.suit | 0][1], tieCol: TIES[c.tie | 0][1], shirtCol: SHIRTS[c.shirt | 0][1], glasses: false });
   const saveSet = () => { try { localStorage.setItem('shset', JSON.stringify(SET)); } catch (e) { /* ignore */ } };
 
   function begin(N, opt = {}) {
@@ -137,8 +139,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const H = (p) => p === 0 && G.human && G.alive[0];
     G.human = !opt.spectate;
     const looks = Array.from({ length: N }, (_, i) => (i === 0 ? lookFrom(SET.look) : Object.assign({}, LOOK, { glasses: true })));
-    if (SY) for (let i = 1; i < N; i++) { const g = toG(i); looks[i] = g < SY.K ? (SY.looks && SY.looks[g] ? lookFrom(SY.looks[g]) : lookFrom({ hat: 'fedora', must: false, suit: 0, tie: 0, shirt: 0 })) : Object.assign({}, LOOK, { glasses: rk('glass', g) >= 0.35 }); }
-    else { const ids = [...Array(N - 1).keys()].map((i) => i + 1).sort(() => Math.random() - 0.5); ids.slice(0, Math.floor(0.35 * (N - 1))).forEach((i) => { looks[i].glasses = false; }); }
+    if (SY) for (let i = 1; i < N; i++) { const g = toG(i); looks[i] = g < SY.K ? (SY.looks && SY.looks[g] ? lookFrom(SY.looks[g]) : lookFrom({ hat: 'fedora', must: false, suit: 0, tie: 0, shirt: 0 })) : Object.assign({}, LOOK, { glasses: true }); } // every bot wears the black bar
     const gun = { p: -1, live: false, s: 0, flash: 0, rec: 0, aim: null };
     const aliveList = () => [...Array(N).keys()].filter((i) => G.alive[i]), nextAlive = (i) => { let j = i; do { j = (j + 1) % N; } while (!G.alive[j]); return j; };
     const assignRoles = () => { if (SY) { const nf = Math.floor((N - 3) / 2), gl = gshuffle([...Array(N - 1 - nf).fill('L'), ...Array(nf).fill('F'), 'H']); G.roles = Array.from({ length: N }, (_, l) => gl[toG(l)]); G.roleFlash = SY.log.length ? 0 : time + 4.5; return; } const nf = N <= 4 ? 0 : Math.floor((N - 3) / 2); G.roles = shuffleA([...Array(N - 1 - nf).fill('L'), ...Array(nf).fill('F'), 'H']); if (opt.role && opt.role !== 'R' && G.human) { const i = G.roles.indexOf(opt.role); if (i > 0) { const t = G.roles[0]; G.roles[0] = G.roles[i]; G.roles[i] = t; } } G.roleFlash = G.human ? time + 4.5 : 0; };
@@ -902,7 +903,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const b = e.target.closest('button'); if (!b) return; initSound(); Sound.play('click');
     if (b.dataset.join) { acts.joinCode.call(null, $('joinCode').value = b.dataset.join); }
     else if (b.dataset.go) show(b.dataset.go); else if (b.hasAttribute('data-back')) back(); else if (b.dataset.act) acts[b.dataset.act]();
-    else if (b.dataset.look) { const k = b.dataset.look; SET.look[k] = k === 'hat' ? b.dataset.v : k === 'must' ? b.dataset.v === '1' : +b.dataset.v; saveSet(); syncLook(); }
+    else if (b.dataset.look) { const k = b.dataset.look; SET.look[k] = lv(k, b.dataset.v); saveSet(); syncLook(); }
     else if (b.dataset.d) { const st = b.parentElement, sp = st.querySelector('span'); sp.textContent = Math.max(+st.dataset.min, Math.min(+st.dataset.max, +sp.textContent + +b.dataset.d)); }
     else if (b.parentElement.classList.contains('seg')) { for (const x of b.parentElement.children) x.classList.toggle('sel', x === b); if (b.parentElement.id === 'segTurn') { SET.turn = b.dataset.v === 'off' ? 0 : +b.dataset.v; saveSet(); } }
   });
@@ -929,12 +930,12 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     if (!menuOn) return; requestAnimationFrame(menuFrame);
     const dt = Math.min(0.1, (nw - mlast) / 1000); mlast = nw; mtime += dt;
     const w = innerWidth, h = innerHeight, dpr = Math.min(devicePixelRatio || 1, 1.5); canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr); r.gl.viewport(0, 0, canvas.width, canvas.height);
-    const custom = screen === 'custom', A = [0, 0.95, HZ + 0.26], th = (custom ? 0.2 : 0.6) + Math.sin(mtime * 0.25) * (custom ? 0.35 : 0.18), dist = custom ? 2.0 : 2.7;
+    const custom = ['custom', 'cCos', 'cHat', 'cMust', 'cHair'].includes(screen), A = [0, 0.95, HZ + 0.26], th = (custom ? 0.2 : 0.6) + Math.sin(mtime * 0.25) * (custom ? 0.35 : 0.18), dist = custom ? 2.0 : 2.7;
     const eye = [A[0] + Math.sin(th) * dist, 1.35, A[2] - Math.cos(th) * dist * 0.9 - 0.2], d = [A[0] - eye[0], 0, A[2] - eye[2]], dl = Math.hypot(d[0], d[2]), rt = [-d[2] / dl, 0, d[0] / dl], off = custom ? 0 : -0.75 * (w > h ? 1 : 0.2);
     const tg = [A[0] + rt[0] * off, custom ? 0.85 : 0.8, A[2] + rt[2] * off];
     const vp_ = M4.mul(M4.persp(50 * Math.PI / 180, w / h, 0.1, 30), M4.lookAt(eye, tg, [0, 1, 0]));
     r.spot = [0, 0, 1, -2];
-    r.frame(vp_, eye, [{ p: [eye[0] * 0.8, 2.2, eye[2] * 0.8 + 0.3], c: [2.4, 2.1, 1.7] }], [0.05, 0.05, 0.06], [0, 0, 0], 0.18);
+    r.frame(vp_, eye, [{ p: [eye[0] * 0.8, 2.2, eye[2] * 0.8 + 0.3], c: [4.6, 4.1, 3.4] }], [0.05, 0.05, 0.06], [0, 0, 0], 0.55);
     r.draw(floor, null, { tex: tex.floor, tint: [0.8, 0.8, 0.8, 1], spec: 0.05 }); r.draw(walls, null, { tex: tex.wall, tint: [0.7, 0.7, 0.7, 1] });
     const sm = M4.mul(M4.T(0, 0, A[2]), M4.RY(Math.PI));
     r.draw(W.chair, sm, { tint: [0.16, 0.12, 0.09, 1], spec: 0.15 }); r.draw(W.cushion, sm, { tint: [0.1, 0.08, 0.08, 1] });
@@ -947,7 +948,22 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   }
   const buildSw = (id, key, pal) => { const el = $(id); pal.forEach(([nm, c], i) => { const b = document.createElement('button'); b.className = 'sw'; b.title = nm; b.dataset.look = key; b.dataset.v = i; b.style.background = `rgb(${c.map((v) => Math.round(Math.pow(v, 1 / 2.2) * 255)).join(',')})`; el.appendChild(b); }); };
   buildSw('swSuit', 'suit', SUITS); buildSw('swTie', 'tie', TIES); buildSw('swShirt', 'shirt', SHIRTS);
-  const syncLook = () => { for (const b of menuEl.querySelectorAll('[data-look]')) { const k = b.dataset.look, v = k === 'hat' ? b.dataset.v : k === 'must' ? b.dataset.v === '1' : +b.dataset.v; b.classList.toggle('sel', SET.look[k] === v); } };
+  const syncLook = () => { for (const b of menuEl.querySelectorAll('[data-look]')) { const k = b.dataset.look; b.classList.toggle('sel', SET.look[k] === lv(k, b.dataset.v)); } for (const b of menuEl.querySelectorAll('[data-opt]')) b.classList.toggle('sel', !!SET[b.dataset.opt]); menuEl.classList.toggle('hascos', SET.look.costume !== 'none'); const nm = { costume: () => (SET.look.costume === 'none' ? 'None' : Outfits.COSTUMES.find((c) => c.id === SET.look.costume).name), hat: () => Outfits.HATNAMES[SET.look.hat], hair: () => Outfits.HAIRNAMES[SET.look.hair], must: () => Outfits.MUSTNAMES[SET.look.must] }; for (const e of menuEl.querySelectorAll('[data-val]')) e.textContent = nm[e.dataset.val](); };
+  /* tile pickers: a front-on painter's-algorithm icon of the real boxes */
+  const icon = (kind, key) => {
+    const list = Outfits.raw(kind, key), full = kind === 'costume', cv = document.createElement('canvas'), W = full ? 132 : 132, H = full ? 176 : 132; cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'), y0 = full ? 0 : 1.42, y1 = full ? 2.3 : 2.3, sc = (full ? H - 8 : H) / (y1 - y0) * (full ? 1 : 0.9), cx = W / 2, by = full ? H - 2 : H * 0.98;
+    g.imageSmoothingEnabled = false;
+    const yy = (y) => by - (y - (full ? 0 : y0)) * sc - (full ? 0 : 0);
+    for (const p of list.slice().sort((a, b) => (a.z + a.d / 2) - (b.z + b.d / 2))) { g.fillStyle = p.c; g.fillRect(cx + (p.x - p.w / 2) * sc, yy(p.y + p.h / 2), p.w * sc, p.h * sc); g.strokeStyle = 'rgba(0,0,0,.28)'; g.lineWidth = 1; g.strokeRect(cx + (p.x - p.w / 2) * sc + 0.5, yy(p.y + p.h / 2) + 0.5, p.w * sc - 1, p.h * sc - 1); }
+    return cv;
+  };
+  const buildTiles = (id, key, kind, items) => { const el = $(id); items.forEach(([v, nm, sub]) => { const b = document.createElement('button'); b.className = 'tile' + (kind === 'costume' ? ' cos' : ''); b.dataset.look = key; b.dataset.v = v; b.appendChild(icon(kind, v)); b.insertAdjacentHTML('beforeend', `<span>${nm}</span>${sub ? `<em>${sub}</em>` : ''}`); el.appendChild(b); }); };
+  buildTiles('tCos', 'costume', 'costume', [['none', 'No costume'], ...Outfits.COSTUMES.map((c) => [c.id, c.name, c.era])]);
+  buildTiles('tHat', 'hat', 'hat', Outfits.HAT_KEYS.map((k) => [k, Outfits.HATNAMES[k]]));
+  buildTiles('tHair', 'hair', 'hair', Outfits.HAIR_KEYS.map((k) => [k, Outfits.HAIRNAMES[k]]));
+  buildTiles('tMust', 'must', 'must', Outfits.MUST_KEYS.map((k) => [k, Outfits.MUSTNAMES[k]]));
+  Outfits.HAIRC.forEach(([nm, c], i) => { const b = document.createElement('button'); b.className = 'sw'; b.title = nm; b.dataset.look = 'hairCol'; b.dataset.v = i; b.style.background = c; $('swHair').appendChild(b); });
   syncLook();
   show('main', false); menuEl.classList.add('on');
   if (SET.mpName) $('mpName').value = SET.mpName; if (SET.srv) $('mpServer').value = SET.srv;

@@ -75,12 +75,19 @@
 <button data-go="controls">Controls</button><button data-back>Back</button></section>
 <section data-s="controls" hidden><h2>Controls</h2><div class="ctl"><b>Look</b><span>mouse · A/D/W/S or arrows · right stick · touch-drag</span><b>Select</b><span>click · Tab / arrows + Enter · D-pad + A · tap</span><b>Role card</b><span>hold R · Y · Role button</span><b>Party card</b><span>hold P · Back/View · Party button</span><b>Player voice</b><span>right-click a player · V · B · long-press / Voice button</span><b>Move log</b><span>L</span><b>Chat</b><span>T (Enter send, Esc close)</span><b>Bots vote NO</b><span>hold 0 · LT</span><b>Microphone</b><span>M</span><b>Change view</b><span>C · View button · R-stick click</span><b>Debug gun</b><span>G (become President with the gun)</span><b>Pause</b><span>Esc · Start</span></div><button data-back>Back</button></section>
 <section data-s="custom" hidden><h2>Customize Character</h2>
-<div class="row"><label>Hat</label><div class="seg"><button data-look="hat" data-v="fedora">Hat</button><button data-look="hat" data-v="none">No hat</button></div></div>
-<div class="row"><label>Mustache</label><div class="seg"><button data-look="must" data-v="0">None</button><button data-look="must" data-v="1">Mustache</button></div></div>
-<div class="row"><label>Suit</label><div class="sws" id="swSuit"></div></div>
-<div class="row"><label>Tie</label><div class="sws" id="swTie"></div></div>
-<div class="row"><label>Shirt</label><div class="sws" id="swShirt"></div></div>
+<button class="pick" data-go="cCos"><span>Costume</span><b data-val="costume"></b></button>
+<button class="pick nocos" data-go="cHat"><span>Hat</span><b data-val="hat"></b></button>
+<button class="pick nocos" data-go="cHair"><span>Hair</span><b data-val="hair"></b></button>
+<button class="pick nocos" data-go="cMust"><span>Moustache</span><b data-val="must"></b></button>
+<div class="row nocos"><label>Suit</label><div class="sws" id="swSuit"></div></div>
+<div class="row nocos"><label>Tie</label><div class="sws" id="swTie"></div></div>
+<div class="row nocos"><label>Shirt</label><div class="sws" id="swShirt"></div></div>
+<small class="costip">A costume sets the hat, hair, moustache and colours. Choose None to mix your own.</small>
 <button data-back>Back</button></section>
+<section data-s="cCos" hidden><h2>Costume</h2><div class="tiles" id="tCos"></div><button data-back>Done</button></section>
+<section data-s="cHat" hidden><h2>Hat</h2><div class="tiles" id="tHat"></div><button data-back>Done</button></section>
+<section data-s="cHair" hidden><h2>Hair</h2><div class="tiles" id="tHair"></div><div class="row"><label>Colour</label><div class="sws" id="swHair"></div></div><button data-back>Done</button></section>
+<section data-s="cMust" hidden><h2>Moustache</h2><div class="tiles" id="tMust"></div><button data-back>Done</button></section>
 <section data-s="pause" hidden><h2>Paused</h2><button data-act="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-act="leave">Leave to title</button></section>
 </div></div>
 <script src="js/assets.js"></script>
@@ -91,7 +98,8 @@
 <script src="js/config.js"></script>
 <script src="js/net.js"></script>
 <script src="js/voice.js"></script>
+<script src="js/outfits.js"></script>
 <script src="js/duel.js"></script>
-<div id="ver">v1.0.2 · 2026-12-18</div>
+<div id="ver">v1.1.0 · 2026-12-18</div>
 </body>
 </html>

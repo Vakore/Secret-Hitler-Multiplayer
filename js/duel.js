@@ -531,6 +531,9 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       if (!t.drag && !t.long && G.pick) { const it = hitTest(e.clientX, e.clientY, G.pick.items, 14); if (it) G.pick.tsel = G.pick.items.indexOf(it); } };
     canvas.addEventListener('pointerup', pointerEnd); canvas.addEventListener('pointercancel', () => { IN.touch = null; });
     /* per-player voice menu: right-click, V (keyboard), B (gamepad), long-press / Voice button (touch) */
+    /* positional voice: while both of you are alive, volume falls off with the distance between your seats. The two farthest seats of a 10-player table hear each other 22% quieter. Dead players and the lobby hear everyone at full volume. */
+    const dRef = (() => { const s = seatLayout(10); let m = 1e-6; for (const a of s) for (const b of s) m = Math.max(m, Math.hypot(a.x - b.x, a.z - b.z)); return m; })();
+    const proximity = (i) => (G.alive[0] && G.alive[i] ? Math.max(0.5, 1 - 0.22 * Math.hypot(SEAT[0].x - SEAT[i].x, SEAT[0].z - SEAT[i].z) / dRef) : 1);
     const VOICE = Array.from({ length: N }, () => ({ vol: 1, mute: false })); let vOpen = -1, vCursor = 0;
     const vm = $('vmenu'), vvol = $('vvol'), vmute = $('vmute');
     const vSync = () => { $('vout').textContent = Math.round(VOICE[vOpen].vol * 100) + '%'; };
@@ -695,7 +698,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       if (window.VoiceNet) { // peer-to-peer voice with every human at the table
         const others = () => gids.filter((id, g) => g !== SY.me && !gone.has(toL(g)));
         VoiceNet.start(Net, Mic.stream, Net.id, others());
-        const vt = setInterval(() => { if (!inGame) { clearInterval(vt); VoiceNet.stop(); return; } for (let i = 1; i < N; i++) { const g = toG(i); if (g < SY.K) { const v = VOICE[i]; VoiceNet.setVolume(gids[g], v.mute || (!G.alive[i] && G.alive[0]) ? 0 : v.vol); } } VoiceNet.sync(others()); }, 700);
+        const vt = setInterval(() => { if (!inGame) { clearInterval(vt); VoiceNet.stop(); return; } for (let i = 1; i < N; i++) { const g = toG(i); if (g < SY.K) { const v = VOICE[i]; VoiceNet.setVolume(gids[g], v.mute || (!G.alive[i] && G.alive[0]) ? 0 : v.vol * proximity(i)); } } VoiceNet.sync(others()); }, 700);
       }
       Net.on('reconnecting', () => toast('Connection lost - reconnecting...')); Net.on('reconnected', () => toast('Reconnected')); Net.on('lost', () => toast('Could not reconnect - playing offline'));
     }
@@ -827,7 +830,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     let last = performance.now();
     inGame = true; $('dbg').hidden = SY || !SET.dbg;
     const tick = (n) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(paused ? 0 : dt); requestAnimationFrame(tick); };
-    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, win, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
+    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, win, proximity, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
     requestAnimationFrame(tick);
     async function intro() {
       const el = $('intro'), rs = (ms) => new Promise((f) => setTimeout(f, ms)); G.roleFlash = 0;

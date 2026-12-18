@@ -33,6 +33,22 @@ const HAIR = {
   wave(a, c) { // long wavy hair to the shoulders
     a('hair top', 0, 1.895, -0.01, 0.5, 0.13, 0.5, c); a('hair back', 0, 1.62, -0.258, 0.52, 0.66, 0.056, c); a.m('hair side', 0.2535, 1.7, -0.06, 0.04, 0.5, 0.34, c); a('fringe', 0, 1.935, 0.2315, 0.47, 0.04, 0.052, c);
   },
+  bun(a, c) { // short top, low chignon at the nape
+    a('hair top', 0, 1.905, -0.01, 0.5, 0.11, 0.5, c); a('hair back', 0, 1.8, -0.255, 0.51, 0.25, 0.05, c); a.m('hair side', 0.2515, 1.84, -0.02, 0.03, 0.22, 0.36, c); a('bun', 0, 1.74, -0.31, 0.2, 0.16, 0.06, c); a('bun knot', 0, 1.74, -0.345, 0.12, 0.1, 0.01, c);
+  },
+  bob(a, c) { // chin-length bob with a fringe
+    a('hair top', 0, 1.9, -0.01, 0.5, 0.12, 0.5, c); a('hair back', 0, 1.74, -0.255, 0.51, 0.4, 0.05, c); a.m('hair side', 0.2515, 1.75, -0.03, 0.03, 0.4, 0.4, c); a('bob fringe', 0, 1.905, 0.2315, 0.47, 0.07, 0.044, c);
+  },
+  victory(a, c) { // 1940s victory rolls with long waves behind
+    a('hair top', 0, 1.9, -0.01, 0.5, 0.12, 0.5, c); a('hair back', 0, 1.7, -0.258, 0.52, 0.55, 0.056, c); a.m('hair side', 0.2535, 1.775, -0.05, 0.04, 0.35, 0.34, c); a.m('roll', 0.13, 1.905, 0.2535, 0.13, 0.09, 0.06, c); a('front wave', 0, 1.945, 0.2315, 0.2, 0.05, 0.05, c);
+  },
+  wig(a, c) { // tall powdered court wig (costume only)
+    a('hair top', 0, 1.9, -0.01, 0.5, 0.13, 0.5, c); a('wig base', 0, 2.03, 0, 0.62, 0.13, 0.62, c); a('wig mid', 0, 2.165, 0, 0.5, 0.14, 0.5, c); a('wig top', 0, 2.29, -0.02, 0.36, 0.11, 0.36, c);
+    a.m('wig curl', 0.31, 1.84, 0.0, 0.07, 0.07, 0.42, c); a.m('wig curl 2', 0.31, 1.73, 0.0, 0.07, 0.07, 0.3, c); a('wig back', 0, 1.77, -0.26, 0.52, 0.3, 0.06, c); a('wig plume', 0.05, 2.375, -0.02, 0.05, 0.12, 0.05, '#e8c8d4');
+  },
+  bouffant(a, c) { // swept-up volume (costume only)
+    a('hair top', 0, 1.905, -0.01, 0.5, 0.13, 0.5, c); a('volume', 0, 2.0, -0.04, 0.56, 0.1, 0.58, c); a('volume top', 0, 2.075, -0.06, 0.44, 0.06, 0.46, c); a('hair back', 0, 1.78, -0.26, 0.52, 0.28, 0.06, c); a.m('hair side', 0.2535, 1.82, -0.02, 0.04, 0.2, 0.38, c);
+  },
   buzz(a, c) { a('hair top', 0, 1.9, -0.01, 0.48, 0.07, 0.5, c); a('hair back', 0, 1.84, -0.245, 0.49, 0.08, 0.02, c); },
   wild(a, c) {
     a('hair top', 0, 1.9, -0.01, 0.5, 0.14, 0.5, c); a('hair back', 0, 1.77, -0.255, 0.51, 0.3, 0.05, c); a.m('hair side', 0.2515, 1.82, -0.02, 0.03, 0.22, 0.4, c);
@@ -81,6 +97,19 @@ const HATS = {
     a('crown', 0, 1.995, 0, 0.58, 0.19, 0.6, c); a('top', 0, 2.1, 0, 0.5, 0.02, 0.52, c); a.m('earflap', 0.3, 1.82, -0.02, 0.07, 0.26, 0.3, c); a('front fold', 0, 1.935, 0.328, 0.5, 0.1, 0.056, c);
     a('star', 0, 1.98, 0.3, 0.1, 0.1, 0.012, star || '#c42b2b'); a('star core', 0, 1.98, 0.307, 0.05, 0.05, 0.006, '#d6b45a'); a('back fold', 0, 1.935, -0.328, 0.5, 0.1, 0.056, c);
   },
+  pillbox(a, c) {
+    a('band', 0, 1.935, 0, 0.56, 0.08, 0.58, c); a('crown', 0.02, 2.015, 0.01, 0.5, 0.08, 0.52, c); a('hat pin', 0.14, 1.985, 0.2695, 0.03, 0.03, 0.01, '#d6b45a'); a('net', 0, 1.99, 0.3025, 0.4, 0.07, 0.006, '#2a2a30');
+  },
+  bandana(a, c) { // polka-dot headscarf, knotted on top
+    a('wrap', 0, 1.94, 0.005, 0.56, 0.12, 0.6, c); a('knot', 0, 2.04, 0.1, 0.2, 0.08, 0.1, c); a.m('tail', 0.075, 2.075, 0.17, 0.06, 0.09, 0.06, c);
+    a.m('dot', 0.14, 1.97, 0.3085, 0.045, 0.045, 0.006, '#f3efe3'); a('dot mid', 0, 1.93, 0.3085, 0.045, 0.045, 0.006, '#f3efe3'); a.m('dot side', 0.2825, 1.95, 0.1, 0.006, 0.045, 0.045, '#f3efe3'); a('dot top', 0, 2.0, -0.1, 0.045, 0.006, 0.045, '#f3efe3');
+  },
+  widowcap(a, c) { // white lace cap with a long veil
+    a('cap', 0, 1.945, 0, 0.56, 0.1, 0.58, c); a('cap top', 0, 2.0, 0, 0.5, 0.02, 0.54, c); a('lace', 0, 1.9, 0.2955, 0.5, 0.03, 0.012, '#d9d4c4'); a('veil', 0, 1.72, -0.32, 0.5, 0.5, 0.02, c); a.m('lappet', 0.3, 1.86, 0.0, 0.02, 0.26, 0.3, c);
+  },
+  sidecap(a, c) { // garrison / side cap
+    a('liner', 0, 1.952, 0, 0.4, 0.024, 0.56, c); a('cap', 0, 2.035, 0, 0.38, 0.14, 0.58, c); a('cap fold', 0, 2.115, 0, 0.1, 0.02, 0.58, c); a('cap badge', 0.0, 2.025, 0.2955, 0.07, 0.06, 0.012, '#d6b45a');
+  },
   helmet(a, c) { // M1 style
     a('shell low', 0, 1.935, 0, 0.58, 0.08, 0.62, c); a('shell mid', 0, 2.005, 0, 0.52, 0.06, 0.56, c); a('shell top', 0, 2.06, 0, 0.42, 0.05, 0.46, c); a('rim', 0, 1.9, 0.02, 0.66, 0.018, 0.72, c);
     a.m('strap', 0.2755, 1.8, 0.04, 0.012, 0.2, 0.03, '#5b5233'); a('net band', 0, 1.9575, 0, 0.586, 0.015, 0.626, '#3b4430');
@@ -100,12 +129,15 @@ function body(add, o) {
   const coat = o.coat, pants = o.pants || coat, shoe = o.shoe || '#1a1412';
   // legs and footwear
   if (o.boots) { add.m('leg', 0.115, 0.59, 0, 0.21, 0.42, 0.23, pants); add.m('boot', 0.115, 0.19, 0.01, 0.225, 0.38, 0.255, o.boots); add.m('boot cap', 0.115, 0.06, 0.1445, 0.215, 0.1, 0.034, '#2b2018'); }
-  else { add.m('leg', 0.115, 0.445, 0, 0.21, 0.71, 0.23, pants); add.m('shoe', 0.115, 0.045, 0.04, 0.22, 0.09, 0.32, shoe); }
+  else { add.m('leg', 0.115, 0.445, 0, 0.21, 0.71, 0.23, o.dress ? (o.stock || '#2a2a30') : pants); add.m('shoe', 0.115, 0.045, 0.04, 0.22, 0.09, 0.32, shoe); }
   if (o.stripe) add.m('trouser stripe', 0.115, 0.445, 0.1155, 0.03, 0.69, 0.011, o.stripe);
   // torso, arms
   add('torso', 0, 1.12, 0, 0.54, 0.64, 0.30, coat);
   const armH = o.armH || 0.62;
   if (!o.handInVest) { add.m('arm', 0.345, 1.44 - armH / 2, 0, 0.15, armH, 0.2, o.sleeve || coat); add.m('hand', 0.345, 1.44 - armH - 0.04, 0.008, 0.125, 0.14, 0.16, o.glove || HAND); if (o.cuff) add.m('cuff', 0.345, 1.44 - armH + 0.016, 0, 0.158, 0.04, 0.208, o.cuff); }
+  if (o.dress) { const w = o.dressW || 1, dc = o.dress; add('skirt a', 0, 0.86, 0, 0.6 * w, 0.3, 0.34, dc); add('skirt b', 0, 0.58, 0, 0.72 * w, 0.26, 0.44, dc); add('skirt hem', 0, 0.425, 0, 0.74 * w, 0.03, 0.46, o.hem || '#00000030'.slice(0, 7)); add('skirt pleat', 0, 0.58, 0.2205, 0.04, 0.26, 0.006, '#00000040'.slice(0, 7)); }
+  if (o.pearls) { add('pearls', 0, 1.375, 0.162, 0.22, 0.026, 0.012, '#f3efe3'); add('pearl drop', 0, 1.34, 0.162, 0.04, 0.04, 0.012, '#f3efe3'); }
+  if (o.brooch) add('brooch', -0.12, 1.3, 0.1665, 0.05, 0.05, 0.014, o.brooch);
   if (o.skirt) { add('skirt', 0, 0.62, 0, 0.564, 0.42, 0.324, o.skirt); add('skirt hem', 0, 0.406, 0, 0.574, 0.012, 0.334, '#2b2b2b'); add('back vent', 0, 0.62, -0.1665, 0.04, 0.4, 0.008, '#00000040'); }
   // front: shirt, tie, lapels
   if (o.shirt) add('shirt', 0, 1.2, 0.154, 0.18, 0.48, 0.008, o.shirt);
@@ -182,11 +214,32 @@ const COSTUMES = [
     build(a) { body(a, { coat: '#1b1b1f', pants: '#1b1b1f', shirt: '#eee9dc', bow: '#111', shirtCollar: '#eee9dc', vest: '#222228', skirt: '#1b1b1f', buttons: '#2f2f36', buttonsY: [1.06, 0.94], cuff: '#eee9dc', lapel: '#24242a' });
       a('watch chain', 0, 1.0, 0.1805, 0.16, 0.01, 0.008, '#d6b45a');
     } },
+  { id: 'antoinette', name: 'Marie Antoinette', era: 'Queen of France, 1780s', note: 'Towering powdered wig with a plume, powder-blue court gown with a lace collar, pink stomacher bow, pearls and a wide skirt.',
+    hat: ['none'], hair: ['wig', '#e9e6e0'], must: ['none'], sw: ['#9ec4dc', '#e9e6e0', '#d98fa8', '#f3efe3', '#c9a24a'],
+    build(a) { body(a, { coat: '#9ec4dc', dress: '#9ec4dc', dressW: 1.12, hem: '#e9e6e0', stock: '#e8e4d8', shoe: '#c9a24a', shirt: '#f1eee4', bow: '#d98fa8', collar: '#f1eee4', pearls: true, cuff: '#f1eee4' }); } },
+  { id: 'victoria', name: 'Queen Victoria', era: 'Queen of the United Kingdom, 1890s', note: 'Black mourning dress with a white lace collar and brooch, white widow\'s cap with a long veil, and a low bun beneath.',
+    hat: ['widowcap', '#f1eee4'], hair: ['bun', '#b0aca0'], must: ['none'], sw: ['#16161a', '#f1eee4', '#d6b45a', '#b0aca0', '#3a3a42'],
+    build(a) { body(a, { coat: '#16161a', dress: '#16161a', dressW: 1.05, hem: '#2a2a30', stock: '#16161a', shoe: '#0e0e10', collar: '#f1eee4', brooch: '#d6b45a', buttons: '#2f2f36', buttonsY: [1.1, 0.98], cuff: '#f1eee4' }); } },
+  { id: 'eleanor', name: 'Eleanor Roosevelt', era: 'First Lady, 1940s', note: 'Navy day dress with a white collar and pearls, a small lavender pillbox hat with a hat pin, and a low grey bun.',
+    hat: ['pillbox', '#8a6fa0'], hair: ['bun', '#b0aca0'], must: ['none'], sw: ['#2f4a6e', '#f3efe3', '#8a6fa0', '#b0aca0', '#1a1a1e'],
+    build(a) { body(a, { coat: '#2f4a6e', dress: '#2f4a6e', hem: '#f3efe3', stock: '#2a2a30', shoe: '#1a1a1e', collar: '#f3efe3', pearls: true, buttons: '#f3efe3', buttonsY: [1.24, 1.12, 1.0], cuff: '#f3efe3' }); } },
+  { id: 'rosie', name: 'Rosie the Riveter', era: 'Home front, 1943', note: 'Red polka-dot bandana knotted on top, rolled-sleeve blue work shirt, denim trousers, a leather belt and sturdy boots, with victory-roll curls.',
+    hat: ['bandana', '#c8323a'], hair: ['victory', '#3a2a1e'], must: ['none'], sw: ['#4a79ae', '#2f4f7a', '#c8323a', '#3a2c1e', '#f3efe3'],
+    build(a) { body(a, { coat: '#4a79ae', pants: '#2f4f7a', boots: '#3a2c1e', collar: '#4a79ae', pockets: '#3d6490', buttons: '#c9d6e0', buttonsY: [1.28, 1.16, 1.04], belt: '#3a2c1e', cuff: '#4a79ae', shirtCollar: '#d8e0ea' }); } },
+  { id: 'thatcher', name: 'Margaret Thatcher', era: 'Prime Minister, 1980s', note: 'Powder-blue skirt suit with a white pussy-bow blouse, pearls and a brooch, plus swept-up blonde hair. A narrow skirt and sensible shoes.',
+    hat: ['none'], hair: ['bouffant', '#d8c58a'], must: ['none'], sw: ['#3f6aa8', '#f3efe3', '#d8c58a', '#d6b45a', '#1a1a1e'],
+    build(a) { body(a, { coat: '#3f6aa8', dress: '#3f6aa8', dressW: 0.82, hem: '#35598f', stock: '#2a2a30', shoe: '#1a1a1e', shirt: '#f3efe3', bow: '#f3efe3', dots: false, lapel: '#35598f', pearls: true, brooch: '#d6b45a', buttons: '#d6b45a', buttonsY: [1.0, 0.9], cuff: '#35598f' }); } },
+  { id: 'golda', name: 'Golda Meir', era: 'Prime Minister of Israel, 1970s', note: 'Muted plum dress with a white collar and a simple necklace, sensible shoes, and silver hair in a low bun.',
+    hat: ['none'], hair: ['bun', '#b0aca0'], must: ['none'], sw: ['#6b5a7a', '#f1eee4', '#b0aca0', '#2a2018', '#d6b45a'],
+    build(a) { body(a, { coat: '#6b5a7a', dress: '#6b5a7a', hem: '#574a64', stock: '#2a2a30', shoe: '#2a2018', collar: '#f1eee4', pearls: true, buttons: '#d6b45a', buttonsY: [1.24, 1.12], cuff: '#574a64' }); } },
+  { id: 'ats', name: 'Women\'s Army Officer', era: 'Auxiliary Territorial Service, 1944', note: 'Khaki jacket and skirt with brass buttons, shirt and tie, shoulder straps, a side cap with badge, and a neat bob.',
+    hat: ['sidecap', '#8c8a63'], hair: ['bob', '#5a3a22'], must: ['none'], sw: ['#8c8a63', '#d8d2ba', '#4c5a3a', '#d6b45a', '#3a2b1a'],
+    build(a) { body(a, { coat: '#8c8a63', dress: '#8c8a63', dressW: 0.9, hem: '#7d7b58', stock: '#2a2a30', shoe: '#3a2b1a', shirt: '#d8d2ba', tie: '#4c5a3a', shirtCollar: '#d8d2ba', lapel: '#7d7b58', buttons: '#d6b45a', buttonsY: [1.04, 0.92], epaulettes: '#7d7b58', pockets: '#7d7b58', cuff: '#7d7b58', ribbon: [[-0.19, 1.22, '#3a6bb0'], [-0.16, 1.22, '#b8322c']] }); } },
 ];
 /* hats / hair / mustache catalogue used by the lineup views */
 const CATALOG = {
-  hats: [['Fedora', 'fedora', '#3b3d45', '#5a1f1f'], ['Homburg', 'homburg', '#1b1b1e', '#0d0d0f'], ['Stovepipe', 'stovepipe', '#1b1b1f', '#2a2a30'], ['Bicorne', 'bicorne', '#17171a'], ['Kepi', 'kepi', '#2f3a52', '#c9a24a'], ['Beret', 'beret', '#2a2c30'], ['Ushanka', 'ushanka', '#7d6a52'], ['M1 helmet', 'helmet', '#5b6338'], ['Naval cap', 'navy', '#f1eee2'], ['Flying helmet', 'flying', '#6a4326']],
-  hair: [['Slicked back', 'slick', '#2a2018'], ['Side part', 'sidepart', '#7a5a38'], ['Crop', 'crop', '#4a3a2c'], ['Curls and forelock', 'napoleon', '#6a4a30'], ['Balding fringe', 'fringe', '#c9c4b8'], ['Long and wavy', 'wave', '#5a3a22'], ['Buzz cut', 'buzz', '#3a2e26'], ['Wild', 'wild', '#1f1812']],
+  hats: [['Fedora', 'fedora', '#3b3d45', '#5a1f1f'], ['Homburg', 'homburg', '#1b1b1e', '#0d0d0f'], ['Stovepipe', 'stovepipe', '#1b1b1f', '#2a2a30'], ['Bicorne', 'bicorne', '#17171a'], ['Kepi', 'kepi', '#2f3a52', '#c9a24a'], ['Beret', 'beret', '#2a2c30'], ['Ushanka', 'ushanka', '#7d6a52'], ['M1 helmet', 'helmet', '#5b6338'], ['Naval cap', 'navy', '#f1eee2'], ['Flying helmet', 'flying', '#6a4326'], ['Pillbox', 'pillbox', '#8a6fa0'], ['Bandana', 'bandana', '#c8323a'], ['Widow\'s cap', 'widowcap', '#f1eee4'], ['Side cap', 'sidecap', '#8c8a63']],
+  hair: [['Slicked back', 'slick', '#2a2018'], ['Side part', 'sidepart', '#7a5a38'], ['Crop', 'crop', '#4a3a2c'], ['Curls and forelock', 'napoleon', '#6a4a30'], ['Balding fringe', 'fringe', '#c9c4b8'], ['Long and wavy', 'wave', '#5a3a22'], ['Buzz cut', 'buzz', '#3a2e26'], ['Wild', 'wild', '#1f1812'], ['Low bun', 'bun', '#b0aca0'], ['Bob', 'bob', '#5a3a22'], ['Victory rolls', 'victory', '#3a2a1e'], ['Powdered wig', 'wig', '#e9e6e0'], ['Swept-up volume', 'bouffant', '#d8c58a']],
   must: [['Pencil', 'pencil', '#2a2018'], ['Chevron', 'chevron', '#5a4030'], ['Handlebar', 'handlebar', '#7a5a38'], ['Walrus', 'walrus', '#3a2e26'], ['Imperial', 'imperial', '#4a3a2c'], ['Horseshoe', 'horseshoe', '#2a2018'], ['Chin curtain', 'chinstrap', '#1f1812']],
 };
 function buildCostume(co) { const list = [], a = mkAdder(list); head(a, {}); co.build(a); HAIR[co.hair[0]](a, co.hair[1]); MUST[co.must[0]](a, co.must[1] || co.hair[1]); HATS[co.hat[0]](a, co.hat[1], co.hat[2]); extras(a, co); return list; }
@@ -214,7 +267,6 @@ function checkOverlaps(list) {
   }
   return bad;
 }
-
 /* ---------- game adapter: map the standing-figure boxes onto the seated rig ---------- */
 const hex = (s) => { const n = parseInt(s.slice(1, 7), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255].map((v) => Math.pow(v, 2.2)); };
 const HX = 0.26 / 0.46, HY = 0.26 / 0.48, HZ = 0.26 / 0.46;       // head box: parts 0.46x0.48x0.46 -> game 0.26 cube centred at y 0.675
@@ -223,8 +275,8 @@ const hp = (p) => ({ t: [p.x * HX, 0.675 + (p.y - 1.70) * HY, p.z * HZ], s: [p.w
 const tp = (p) => ({ t: [p.x * TX, 0.2 + (p.y - 1.12) * TY, p.z * TZ], s: [p.w * TX, p.h * TY, p.d * TZ], c: hex(p.c) });
 const SKIPT = /^(leg|boot|shoe|trouser|torso|arm|forearm|hand|cuff|sleeve|gaiter|skirt|back vent|canteen|red facing|head|neck)/;
 const HAIRC = [['Black', '#1f1812'], ['Dark brown', '#4a3a2c'], ['Brown', '#6a4a30'], ['Auburn', '#8a4426'], ['Blond', '#c9a85a'], ['Grey', '#b0aca0']];
-const HATNAMES = { none: 'No hat', fedora: 'Fedora', homburg: 'Homburg', stovepipe: 'Stovepipe', bicorne: 'Bicorne', kepi: 'Kepi', beret: 'Beret', ushanka: 'Ushanka', helmet: 'M1 helmet', navy: 'Naval cap', flying: 'Flying helmet' };
-const HAIRNAMES = { none: 'Bald', crop: 'Crop', slick: 'Slicked', sidepart: 'Side part', buzz: 'Buzz', wave: 'Long wavy', wild: 'Wild', fringe: 'Balding', napoleon: 'Curls' };
+const HATNAMES = { pillbox: 'Pillbox', bandana: 'Bandana', widowcap: 'Widow\'s cap', sidecap: 'Side cap', none: 'No hat', fedora: 'Fedora', homburg: 'Homburg', stovepipe: 'Stovepipe', bicorne: 'Bicorne', kepi: 'Kepi', beret: 'Beret', ushanka: 'Ushanka', helmet: 'M1 helmet', navy: 'Naval cap', flying: 'Flying helmet' };
+const HAIRNAMES = { bun: 'Low bun', bob: 'Bob', victory: 'Victory rolls', wig: 'Powdered wig', bouffant: 'Swept-up', none: 'Bald', crop: 'Crop', slick: 'Slicked', sidepart: 'Side part', buzz: 'Buzz', wave: 'Long wavy', wild: 'Wild', fringe: 'Balding', napoleon: 'Curls' };
 const MUSTNAMES = { none: 'None', pencil: 'Pencil', chevron: 'Chevron', handlebar: 'Handlebar', walrus: 'Walrus', imperial: 'Imperial', horseshoe: 'Horseshoe', chinstrap: 'Chin curtain' };
 const hatDef = (k) => { const e = CATALOG.hats.find((x) => x[1] === k); return e ? [e[2], e[3]] : ['#222222', '#555555']; };
 const cache = {};
@@ -238,7 +290,8 @@ function fit(spec) {
     HAIR[co.hair[0]](ha, co.hair[1]); MUST[co.must[0]](ha, co.must[1] || co.hair[1]); HATS[co.hat[0]](ha, co.hat[1], co.hat[2]); extras(ha, co);
     const bl = [], ba = mkAdder(bl); co.build(ba); const o = ba.opts || {};
     const coat = hex(o.coat), longCoat = !!o.skirt || /trench|greatcoat/.test(co.note);
-    out = { head: hl.map(hp), torso: bl.filter((p) => !SKIPT.test(p.n) && p.y > 0.72 && p.y < 1.52 && Math.abs(p.x) < 0.45).map(tp), coat, pants: hex(longCoat ? o.coat : (o.pants || o.coat)), shoes: hex(o.boots || o.shoe || '#1a1412'), ownShirt: true, name: co.name };
+    const lap = o.dress ? [{ t: [0, 0.125, 0.14], s: [0.5 * (o.dressW || 1), 0.05, 0.56], c: hex(o.dress) }, { t: [0, 0.01, 0.415], s: [0.46 * (o.dressW || 1), 0.2, 0.04], c: hex(o.hem && o.hem.length === 7 ? o.dress : o.dress) }] : [];
+    out = { head: hl.map(hp), torso: lap.concat(bl.filter((p) => !SKIPT.test(p.n) && p.y > 0.72 && p.y < 1.52 && Math.abs(p.x) < 0.45).map(tp)), coat, pants: hex(o.dress ? (o.stock || '#2a2a30') : longCoat ? o.coat : (o.pants || o.coat)), shoes: hex(o.boots || o.shoe || '#1a1412'), ownShirt: true, name: co.name };
   } else {
     const hair = HAIRC[spec.hairCol | 0] || HAIRC[1], hd = hatDef(spec.hat);
     HAIR[spec.hair || 'none'](ha, hair[1]); MUST[spec.must || 'none'](ha, hair[1]); HATS[spec.hat || 'none'](ha, hd[0], hd[1]);
@@ -251,5 +304,5 @@ function raw(kind, key) {
   const g = kind === 'hat' ? 'hats' : kind === 'hair' ? 'hair' : 'must', e = CATALOG[g].find((x) => x[1] === key);
   return e ? buildHead(g, '', key, kind === 'must' ? e[2] : e[2], e[3]) : buildHead('hair', '', 'none');
 }
-return { raw, COSTUMES, CATALOG, HAIRC, HATNAMES, HAIRNAMES, MUSTNAMES, fit, checkOverlaps, HAIR_KEYS: Object.keys(HAIR), HAT_KEYS: Object.keys(HATS), MUST_KEYS: Object.keys(MUST) };
+return { raw, COSTUMES, CATALOG, HAIRC, HATNAMES, HAIRNAMES, MUSTNAMES, fit, checkOverlaps, HAIR_KEYS: Object.keys(HAIR).filter((k) => k !== 'wig' && k !== 'bouffant'), HAT_KEYS: Object.keys(HATS), MUST_KEYS: Object.keys(MUST) };
 })();

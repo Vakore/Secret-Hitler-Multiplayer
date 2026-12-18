@@ -226,7 +226,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const b = bots[p];
       return (async () => { b.pitch = 0.3; await wait(0.8 + Math.random() * 1.2); b.tyaw = (Math.random() - 0.5) * 0.4; await wait(0.5 + Math.random() * 0.7); b.pitch = 0.05; return list; })();
     }
-    const humanPick = (item) => { const pk = G.pick; if (!pk) return; G.pick = null; G.hover = null; document.body.classList.remove('pick'); say('prompt', '', false); Sound.play('click'); pk.res(item); };
+    const humanPick = (item) => { const pk = G.pick; if (!pk) return; if (item && (item.name === 'ja' || item.name === 'nein')) { item.voted = true; G.voteSaid = true; } G.pick = null; G.hover = null; document.body.classList.remove('pick'); say('prompt', G.voteSaid ? 'Voting&hellip;' : '', !!G.voteSaid); Sound.play('click'); pk.res(item); };
 
     /* confirmation: the chosen card is held out (to play) or set to the side (to discard); the human has to confirm it */
     const CEN = [0.05, 0.42, 0.3], SIDE = [-0.22, 0.36, 0.32];
@@ -490,6 +490,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const V = aliveList(), choices = {};
       await Promise.all(V.map((p) => pickUp(p)));
       await Promise.all(V.map(async (p) => { choices[p] = await voteOf(p); }));
+      if (G.voteSaid) await wait(0.9); /* let the flash and "Voting" be seen */
+      cards[0].ja.voted = cards[0].nein.voted = false; if (G.voteSaid) { G.voteSaid = false; say('prompt', '', false); }
       await Promise.all(V.map((p) => putDownBoth(p)));
       await wait(0.5); tween(cam, 'base', G.alive[0] ? -0.45 : -1.0, 0.6);
       const ja = V.filter((p) => choices[p] === 'ja').length, nein = V.length - ja, ok = ja > nein; if (!ok) G.tracker++;
@@ -525,7 +527,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     canvas.addEventListener('pointerdown', (e) => {
       if (!vm.hidden) closeVoice();
       if (e.pointerType === 'touch') { setLast('touch'); const t = IN.touch = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, drag: false, long: false }; setTimeout(() => { if (IN.touch === t && !t.drag) { const i = seatAt(t.x, t.y); if (i) { t.long = true; openVoice(i, t.x, t.y - 120); } } }, 550); return; }
-      if (e.button === 2) return;
+      if (e.button !== 0 || (e.buttons & 2) || e.ctrlKey || e.altKey || e.metaKey) return; // only a plain left click picks (right click / ctrl- or alt-click is the voice menu)
       setLast('mouse'); setMouse(e); updateHover(); if (G.pick && G.hover) humanPick(G.hover);
     });
     const pointerEnd = (e) => { const t = IN.touch; if (e.pointerType !== 'touch' || !t || t.id !== e.pointerId) return; IN.touch = null; if (!t.drag && !t.long && IN.boxes) IN.boxes.forEach(([b], i) => { if (b && e.clientX >= b.x0 && e.clientX <= b.x1 && e.clientY >= b.y0 && e.clientY <= b.y1) IN.tapPile = { i, until: time + 2.5 }; });
@@ -737,6 +739,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const loc = M4.mul(M4.T(c.pos[0], c.pos[1] + lift + bob, c.pos[2]), M4.mul(M4.RX(a), M4.mul(M4.RY(c.flip * Math.PI), M4.S(0.125 * sc, 0.0875 * sc, 1))));
       const M_ = M4.mul(base, loc);
       r.draw(W.av.cardFront, M4.mul(M_, M4.T(0, 0, -0.0036)), { tex: tex[c.tex], emis: 0.32 }); r.draw(W.av.cardBack, M4.mul(M_, M4.T(0, 0, 0.0016)), { tex: tex.back, emis: 0.22 }); r.draw(slab, M4.mul(M_, M4.S(1, 1, 0.006)), { emis: 0.1 });
+      if (c.voted) r.draw(W.av.cardFront, M4.mul(M_, M4.T(0, 0, -0.0046)), { tint: [1, 1, 1, 0.35 + 0.35 * Math.sin(time * 7)], emis: 1, noDepthWrite: true }); // the vote you cast flashes white while the others finish
       c.scr = mine && c.lay < 0.4 ? bbox(M_, w, h, 8) : null;
     }
     function drawPolicy(c, w, h) {

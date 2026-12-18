@@ -98,20 +98,20 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   const saveSet = () => { try { localStorage.setItem('shset', JSON.stringify(SET)); } catch (e) { /* ignore */ } };
 
   function begin(N, opt = {}) {
+    const SY = opt.sync || null; // multiplayer: me = my global seat, K = number of human seats (global seats 0..K-1), the rest are bots
+    // seating: a seeded shuffle puts humans and bots in random chairs around the ring; everyone sees the same ring, rotated so that they sit at the bottom
+    const ring = SY ? (() => { const a = [...Array(N).keys()], rr = mul32(hashS('ring' + SY.seed)); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })() : null;
+    const slotOf = ring ? ring.map((g, sl) => [g, sl]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : null, mySlot = SY ? slotOf[SY.me] : 0, me = SY ? SY.me : 0;
+    const toG = (l) => (SY ? ring[(mySlot + l) % N] : l), toL = (g) => (SY ? (((slotOf[g] - mySlot) % N) + N) % N : g);
     /* ---------- seats ---------- */
     // seats around the oval: one at each end, the rest split over the two long sides (3 + 3 for eight players)
     const SEAT = (() => {
       const ax = HX + 0.26, az = HZ + 0.26, ends = Math.min(2, N), rest = N - ends, k1 = Math.ceil(rest / 2), k2 = rest - k1, slots = [[ax, 0]];
       const side = (k, sgn) => { for (let j = 0; j < k; j++) { const x = sgn * ((k - 1) / 2 - j) * (k > 1 ? Math.min(1.4, 1.5 * ax / (k - 1)) : 0); slots.push([x, sgn * az * Math.max(0, 1 - Math.abs(x / ax) ** NE) ** (1 / NE)]); } };
       side(k1, 1); if (ends > 1) slots.push([-ax, 0]); side(k2, -1);
-      const off = q.has('slot') ? +q.get('slot') : Math.floor(Math.random() * N);
+      const off = SY ? mySlot : q.has('slot') ? +q.get('slot') : Math.floor(Math.random() * N); // multiplayer: every player sits at the same fixed spot on everyone's table (the seeded ring decides who sits where)
       return Array.from({ length: N }, (_, i) => { const [x, z] = slots[(off + i) % N]; return { x, z, yaw: (() => { const n = outN(x, z, ax, az); return Math.atan2(-n[0], -n[1]); })() }; });
     })();
-    const SY = opt.sync || null; // multiplayer: me = my global seat, K = number of human seats (global seats 0..K-1), the rest are bots
-    // seating: a seeded shuffle puts humans and bots in random chairs around the ring; everyone sees the same ring, rotated so that they sit at the bottom
-    const ring = SY ? (() => { const a = [...Array(N).keys()], rr = mul32(hashS('ring' + SY.seed)); for (let i = N - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; })() : null;
-    const slotOf = ring ? ring.map((g, sl) => [g, sl]).sort((a, b) => a[0] - b[0]).map((x) => x[1]) : null, mySlot = SY ? slotOf[SY.me] : 0, me = SY ? SY.me : 0;
-    const toG = (l) => (SY ? ring[(mySlot + l) % N] : l), toL = (g) => (SY ? (((slotOf[g] - mySlot) % N) + N) % N : g);
     const gr = SY ? mul32(hashS('deck' + SY.seed)) : Math.random, rk = (...parts) => (SY ? mul32(hashS(SY.seed + '|' + parts.join('|')))() : Math.random());
     const NAME = Array.from({ length: N }, (_, i) => (i === 0 && !opt.spectate ? 'You' : i === 0 ? 'Bot 1' : SY ? (toG(i) < SY.K ? SY.gnames[toG(i)] : 'Bot ' + (toG(i) - SY.K + 1)) : (opt.names && opt.names[i - 1]) || (N === 2 ? 'Bot' : 'Bot ' + (i + (opt.spectate ? 1 : 0)))));
     const seatM = (i) => M4.mul(M4.T(SEAT[i].x, 0, SEAT[i].z), M4.RY(SEAT[i].yaw));
@@ -830,7 +830,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     let last = performance.now();
     inGame = true; $('dbg').hidden = SY || !SET.dbg;
     const tick = (n) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(paused ? 0 : dt); requestAnimationFrame(tick); };
-    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, win, proximity, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
+    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, win, proximity, SEAT, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
     requestAnimationFrame(tick);
     async function intro() {
       const el = $('intro'), rs = (ms) => new Promise((f) => setTimeout(f, ms)); G.roleFlash = 0;

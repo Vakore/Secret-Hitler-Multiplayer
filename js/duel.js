@@ -883,7 +883,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   let rjDismissed = false;
   const showRejoin = () => { const i = Net.rejoinInfo, b = $('rejoinBtn'); b.hidden = !i; if (i) b.textContent = `Rejoin game "${i.name}" (${i.code}, ${i.count} playing)`;
     const pr = $('rjp'); pr.hidden = !(i && !rjDismissed && !inGame); if (i) pr.querySelector('.n').textContent = `"${i.name}" - ${i.count} playing`; };
-  $('rjGo').onclick = () => { Net.rejoin(); $('rjp').hidden = true; }; $('rjNo').onclick = () => { rjDismissed = true; $('rjp').hidden = true; };
+  $('rjGo').onclick = async () => { $('rjp').hidden = true; await Mic.request(); Net.rejoin(); }; $('rjNo').onclick = () => { rjDismissed = true; $('rjp').hidden = true; };
   Object.defineProperty(Net, 'look', { get: () => SET.look, configurable: true });
   Net.on('rejoin', showRejoin); Net.on('start', showRejoin);
   Net.on('lobbies', (m) => renderLobbies(m.list));
@@ -992,8 +992,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   const inGameFlag = () => { try { return sessionStorage.getItem('shIn') === '1'; } catch (e) { return false; } };
   const backTo = (() => { try { const v = sessionStorage.getItem('shBack'); sessionStorage.removeItem('shBack'); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
   if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { const f = Net.on('resume-failed', () => { Net.off('resume-failed', f); if (backTo.code) Net.send({ t: 'join', code: backTo.code }); }); Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows
-  else if (inGameFlag() && !q.has('auto')) { /* the page was refreshed during a multiplayer game: reconnect and take the seat back automatically */
-    (async () => { await Mic.request(); for (let t = 0; t < 8 && !inGame; t++) { try { await Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || myName()); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); continue; } await new Promise((r) => setTimeout(r, 900)); if (inGame) break; if (Net.rejoinInfo) { Net.rejoin(); await new Promise((r) => setTimeout(r, 1500)); } } if (!inGame) { try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } showRejoin(); } })();
+  else if (inGameFlag() && !q.has('auto')) { /* refreshed during a multiplayer game: reconnect and just offer the rejoin prompt (top right); the old socket may take a moment to be released, so ask a few times */
+    (async () => { for (let t = 0; t < 8 && !inGame && !Net.rejoinInfo; t++) { try { await Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || myName()); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); continue; } await new Promise((r) => setTimeout(r, 900)); } try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } showRejoin(); })();
   }
   else if (SET.mp && !q.has('auto')) Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || 'Player').then(showRejoin, () => {}); // quietly look for a game to rejoin
   if (q.has('auto')) startGame(Math.max(2, Math.min(10, +q.get('n') || 2)), { role: q.get('role') || 'R', spectate: q.has('spec'), noIntro: !q.has('intro') }); else requestAnimationFrame(menuFrame);

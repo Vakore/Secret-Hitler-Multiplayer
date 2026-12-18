@@ -181,3 +181,4 @@ body.over #prompt{display:none}
 body.portrait #end.on{top:auto!important;bottom:calc(var(--ph, 300px) + 14px);flex-direction:column;align-items:stretch;gap:8px;width:min(86vw,340px)}
 body.portrait #endbtn{font-size:16px;letter-spacing:.12em;padding:13px 10px;white-space:nowrap;width:100%}
 body.portrait #endmenu{font-size:12px;padding:10px;white-space:nowrap;width:100%}
+#vdiag{font-size:10px;color:#b8a77c;max-width:60vw;opacity:.9}

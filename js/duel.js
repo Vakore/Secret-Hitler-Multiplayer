@@ -179,18 +179,20 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
        Every client runs the same deterministic game. Anything random is seeded; the only things that travel are the decisions of human seats
        (vote, nomination, policy picks, power targets), ordered and logged by the server. A seat whose player left is played by a bot decision
        made by the lowest-numbered present human and logged like any other decision, so a returning player can replay the log to catch up. */
-    const acts = new Map(), goneG = new Set(), waiters = [], outbox = []; let nextN = 0; const evBuf = new Map();
+    const acts = new Map(), goneG = new Set(), goneAt = new Map(), waiters = [], outbox = []; let nextN = 0, replaying = false; const AWAY_MS = 30000; const evBuf = new Map();
     const endFF = () => { if (G.ff) { G.ff = false; window.__ff = false; toast('Caught up'); } };
     const leaderG = () => { for (let g = 0; g < (SY ? SY.K : 0); g++) if (!goneG.has(g)) return g; return -1; };
     const sendEv = (ev) => { acts.set(`${ev.k}|${ev.r}|${ev.g}`, ev.v); outbox.push(ev); Net.send({ t: 'g', e: ev }); };
-    function checkFallback() { if (!SY || leaderG() !== SY.me) return; for (const w of waiters) if (!w.sent && goneG.has(w.ev.g) && !acts.has(w.key)) { w.sent = true; sendEv(Object.assign({}, w.ev, { v: w.bot(), bot: 1 })); resolveWaiters(); } }
+    /* a player who dropped keeps their seat's decision for AWAY_MS (a refresh / reconnect should not lose the vote); a vote is also only filled in by a bot once every other present human has voted */
+    const botMayAct = (w) => { if (Date.now() - (goneAt.get(w.ev.g) || 0) < AWAY_MS) return false; if (w.ev.k === 'vote') for (let g = 0; g < SY.K; g++) if (g !== w.ev.g && !goneG.has(g) && !acts.has(`vote|${w.ev.r}|${g}`)) return false; return true; };
+    function checkFallback() { if (!SY || leaderG() !== SY.me) return; for (const w of waiters) if (!w.sent && goneG.has(w.ev.g) && !acts.has(w.key) && botMayAct(w)) { w.sent = true; sendEv(Object.assign({}, w.ev, { v: w.bot(), bot: 1 })); resolveWaiters(); } }
     function resolveWaiters() { for (let i = waiters.length - 1; i >= 0; i--) if (acts.has(waiters[i].key)) { const w = waiters.splice(i, 1)[0]; w.res(acts.get(w.key)); } }
     function applyEv(ev) {
-      if (ev.k === 'gone') goneG.add(ev.g); else if (ev.k === 'back') goneG.delete(ev.g); else { const key = `${ev.k}|${ev.r}|${ev.g}`; if (!acts.has(key)) acts.set(key, ev.v); }
+      if (ev.k === 'gone') { goneG.add(ev.g); goneAt.set(ev.g, replaying ? Date.now() - AWAY_MS : Date.now()); } else if (ev.k === 'back') { goneG.delete(ev.g); goneAt.delete(ev.g); } else { const key = `${ev.k}|${ev.r}|${ev.g}`; if (!acts.has(key)) acts.set(key, ev.v); }
     }
     function onEv(ev) {
       if (ev.n < nextN) return; evBuf.set(ev.n, ev);
-      while (evBuf.has(nextN)) { const e = evBuf.get(nextN); evBuf.delete(nextN); nextN++; applyEv(e); if (e.k === 'gone' || e.k === 'back') { const g = e.g; if (e.k === 'gone' && g !== SY.me) { const i = toL(g); if (i > 0) { NAME[i] = SY.gnames[g] + ' (bot)'; } } else if (e.k === 'back' && g !== SY.me) NAME[toL(g)] = SY.gnames[g]; } }
+      while (evBuf.has(nextN)) { const e = evBuf.get(nextN); evBuf.delete(nextN); nextN++; applyEv(e); if (e.k === 'gone' || e.k === 'back') { const g = e.g; if (e.k === 'gone' && g !== SY.me) { const i = toL(g); if (i > 0) { NAME[i] = SY.gnames[g] + ' (away)'; } } else if (e.k === 'back' && g !== SY.me) NAME[toL(g)] = SY.gnames[g]; } }
       resolveWaiters(); checkFallback();
     }
     const waitAct = (key, ev, bot) => new Promise((res) => { if (acts.has(key)) return res(acts.get(key)); endFF(); waiters.push({ key, ev, bot, res, sent: false }); checkFallback(); });
@@ -208,7 +210,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       setInterval(() => { if (inGame && G.alive[0] && !G.ff) Net.send({ t: 'h', y: +cam.yaw.toFixed(2), p: +cam.pitch.toFixed(2) }); }, 150);
     }
     if (SY) {
-      SY.log.forEach((ev) => onEv(ev)); G.ff = SY.log.length > 0; window.__ff = G.ff;
+      replaying = true; SY.log.forEach((ev) => onEv(ev)); replaying = false; setInterval(checkFallback, 1000); G.ff = SY.log.length > 0; window.__ff = G.ff;
       Net.on('g', (m) => onEv(m.ev));
       Net.on('reconnected', () => { Net.send({ t: 'gsync', from: nextN }); outbox.forEach((ev) => Net.send({ t: 'g', e: ev })); });
       (async () => { while (true) { if (G.ff) { stepTweens(10); } await new Promise((f) => setTimeout(f, G.ff ? 0 : 400)); } })();
@@ -700,7 +702,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     if (opt.mp && SY) { // players leaving / dropping mid-game: a bot takes the seat
       const gone = new Set(), off = new Set(), gids = SY.gids;
       Net.on('lobby', (m) => { const ps = m.lobby.players; for (let i = 1; i < N; i++) { const g = toG(i); if (g >= SY.K) continue; const nm = SY.gnames[g], pp = ps.find((x) => x.id === gids[g]);
-        if (!pp) { if (!gone.has(i)) { gone.add(i); addChat('Table', `${nm} left the game - a bot takes the seat`); setTitle(); } } else if (gone.has(i)) { gone.delete(i); off.delete(i); addChat('Table', `${nm} rejoined the game`); setTitle(); } else if (!pp.online) { if (!off.has(i)) { off.add(i); addChat('Table', `${nm} lost connection - the game waits for them...`); } } else if (off.has(i)) { off.delete(i); addChat('Table', `${nm} reconnected`); } } });
+        if (!pp) { if (!gone.has(i)) { gone.add(i); addChat('Table', `${nm} left the game - a bot takes the seat after 30 seconds`); setTitle(); } } else if (gone.has(i)) { gone.delete(i); off.delete(i); addChat('Table', `${nm} rejoined the game`); setTitle(); } else if (!pp.online) { if (!off.has(i)) { off.add(i); addChat('Table', `${nm} lost connection - the game waits for them...`); } } else if (off.has(i)) { off.delete(i); addChat('Table', `${nm} reconnected`); } } });
       if (window.VoiceNet) { // peer-to-peer voice with every human at the table
         const others = () => gids.filter((id, g) => g !== SY.me && !gone.has(toL(g)));
         VoiceNet.start(Net, Mic.stream, Net.id, others());

@@ -4,7 +4,7 @@
   'use strict';
   function VoiceChat(opt) {
     opt = opt || {};
-    const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }]; // the TURN relay is a free public one, used only when a direct connection is impossible
+    const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(root.SH_ICE || [], { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }); // the TURN relay is a free public one, used only when a direct connection is impossible
     const early = new Map(); let net = null, stream = null, me = 0, offF = null, recF = null;
     const RTC = () => opt.RTCPeerConnection || root.RTCPeerConnection;
     function getCtx() { if (!V.ctx) { const AC = root.AudioContext || root.webkitAudioContext; V.ctx = new AC(); } if (V.ctx.state === 'suspended') V.ctx.resume().catch(() => {}); return V.ctx; }
@@ -44,6 +44,8 @@
     /* 0..1 loudness of a remote player right now (for a speaking indicator) */
     V.level = (id) => { const p = V.peers.get(id); if (!p || !p.an) return 0; const b = new Uint8Array(p.an.fftSize); p.an.getByteTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) { const x = (b[i] - 128) / 128; s += x * x; } return Math.sqrt(s / b.length); };
     V.state = (id) => { const p = V.peers.get(id); return p ? p.state : 'none'; };
+    /* human-readable voice status for the lobby / HUD */
+    V.status = () => { const ps = [...V.peers.values()]; if (!V.active) return 'off'; if (!ps.length) return 'alone'; const ok = ps.filter((p) => p.state === 'connected').length, bad = ps.filter((p) => p.state === 'failed' || p.pc.iceConnectionState === 'failed').length; return ok === ps.length ? 'ok ' + ok : bad ? 'failed ' + bad : 'connecting ' + (ps.length - ok); };
     V.connected = () => [...V.peers.values()].filter((p) => p.state === 'connected').length;
     return V;
   }

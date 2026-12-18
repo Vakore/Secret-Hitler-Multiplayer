@@ -1,0 +1,33 @@
+const { chromium } = require('playwright');
+(async()=>{
+ const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-unsafe-swiftshader','--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream']});
+ const mk=async(n)=>{const ctx=await b.newContext({viewport:{width:900,height:500}}); const pg=await ctx.newPage(); pg.on('pageerror',e=>console.log(n,'PAGEERROR',e.message)); await pg.goto('http://localhost:8080/index.html'); return pg;};
+ const A=await mk('A'),B=await mk('B');
+ await A.click('button[data-go=play]'); await A.click('button[data-act=gomulti]'); await A.waitForTimeout(600); await A.fill('#mpName','Alice'); await A.click('button[data-act=host]'); await A.click('[data-act=create]'); await A.waitForTimeout(800);
+ const code=await A.textContent('#lobCode');
+ const enter=async(P,name)=>{await P.click('button[data-go=play]'); await P.click('button[data-act=gomulti]'); await P.waitForTimeout(1200);};
+ await enter(B); await B.fill('#mpName','Bob'); await B.click('button[data-act=join]'); await B.waitForTimeout(1000); await B.click('.lobrow'); await B.waitForTimeout(600);
+ await A.click('#lobStart'); await A.waitForTimeout(3000);
+ console.log('B in game:', await B.evaluate(()=>typeof Duel!=='undefined'&&!!Duel.G));
+ await B.reload(); await B.waitForTimeout(2000);
+ console.log('title screen prompt:', await B.evaluate(()=>{const e=document.getElementById('rjp');return e.hidden?'HIDDEN (bug)':e.innerText.replace(/\s+/g,' ')}));
+ await B.screenshot({path:'../rejoin_prompt.png'});
+ await B.click('#rjNo'); console.log('dismissed ->', await B.evaluate(()=>document.getElementById('rjp').hidden));
+ await B.reload(); await B.waitForTimeout(2000); await B.click('#rjGo'); await B.waitForTimeout(3000);
+ console.log('rejoined from prompt, in game:', await B.evaluate(()=>!!(window.Duel&&Duel.G)), 'prompt hidden:', await B.evaluate(()=>document.getElementById('rjp').hidden));
+ await B.reload(); await B.waitForTimeout(2000); await enter(B);
+ console.log('after reload, rejoin button:', await B.evaluate(()=>{const e=document.getElementById('rejoinBtn');return e.hidden?'hidden':e.textContent}));
+ await B.screenshot({path:'../rejoin_menu.png'});
+ await B.click('#rejoinBtn'); await B.waitForTimeout(3000);
+ console.log('B back in game:', await B.evaluate(()=>!!(window.Duel&&Duel.G)), ' toast:', await B.evaluate(()=>document.getElementById('toast').textContent));
+ await A.keyboard.press('l'); await A.waitForTimeout(300);
+ console.log('A sees:', await A.evaluate(()=>(document.body.innerText.match(/.*(left the game|rejoined).*/g)||[]).join(' | ')));
+ console.log('voice mesh A:', await A.evaluate(async()=>{await new Promise(r=>setTimeout(r,4000));return VoiceNet.connected()}));
+ // different game: C hosts, B leaves again then joins C
+ await B.reload(); await B.waitForTimeout(800); await enter(B);
+ const C=await mk('C'); await enter(C); await C.fill('#mpName','Cara'); await C.click('button[data-act=host]'); await C.click('[data-act=create]'); await C.waitForTimeout(800);
+ await B.click('button[data-act=join]'); await B.waitForTimeout(800); await B.fill('#joinCode', await C.textContent('#lobCode')); await B.click('[data-act=joinCode]'); await B.waitForTimeout(1000);
+ await B.reload(); await B.waitForTimeout(800); await enter(B);
+ console.log('after joining another game, rejoin button:', await B.evaluate(()=>document.getElementById('rejoinBtn').hidden?'hidden (correct)':'VISIBLE (bug)'));
+ await b.close();
+})();

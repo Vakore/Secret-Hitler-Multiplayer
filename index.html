@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Secret Hitler Multiplayer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231a1210'/%3E%3Cpath d='M10 40h44v6H10z' fill='%23c9a24a'/%3E%3Cpath d='M18 40c0-14 6-22 14-22s14 8 14 22z' fill='%23b8382c'/%3E%3Cpath d='M18 36h28v4H18z' fill='%23111'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="stylesheet" href="css/duel.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="hudtl"><button id="viewbtn">View</button><span id="bars" title="Local game"><i></i><i></i><i></i><i></i><i></i></span><span id="micind" class="none">NO MIC</span></div>
+<div id="title"></div>
+<div id="prompt"></div>
+<div id="ask" hidden><div class="q"></div><div class="b"><button data-y></button><button data-n></button></div></div>
+<button id="vetoBtn" hidden>VETO (X)</button>
+<div id="mpanel">
+  <div id="mboard">
+    <div class="trk"><div id="mLib"></div></div>
+    <div class="trk"><div id="mFas"></div></div>
+    <div class="meta"><span id="mTr"></span><span id="mPiles"></span></div>
+    <div id="mGov"></div><div id="mLim"></div>
+  </div>
+  <div id="mplayers"></div>
+  <div id="msel"><div id="mhint"></div><div id="mchips"></div></div>
+  <div id="mact"><button id="mConfirm" disabled>Select</button><button id="mVeto" hidden>VETO</button></div>
+  <div id="mutil"><button data-u="view">View</button><button data-u="role">My role</button><button data-u="party">My party</button><button data-u="log">Log</button><button data-u="voice">Voice</button><button data-u="chat">Chat</button></div>
+</div>
+<div id="result"></div><div id="roster"></div>
+<div id="history"></div>
+<div id="dbg" hidden></div>
+<div id="tip" hidden></div>
+<div id="role"><img id="roleimg" alt=""><div id="roletxt"></div></div>
+<div id="toast"></div>
+<div id="rjp" hidden><div class="t">Game in progress</div><div class="n"></div><div class="b"><button id="rjGo">Rejoin</button><button id="rjNo" title="Dismiss">Not now</button></div></div>
+<div id="intro"><div class="card"><img id="introimg" alt=""><div id="introtxt"></div></div></div>
+<div id="end"><button id="endbtn">Return to menu</button></div>
+<button id="partybtn">Party</button>
+<div id="vmenu" hidden><b id="vname"></b><label>Voice volume<input type="range" id="vvol" min="0" max="2" step="0.05"><output id="vout"></output></label><label class="chk"><input type="checkbox" id="vmute"> Mute</label><small>Esc / V closes</small></div>
+<button id="voicebtn">Voice</button>
+<button id="rolebtn">Role</button>
+<div id="chat"><div id="chatlog"></div><input id="chatin" maxlength="120" placeholder="Say something...  Enter = send, Esc = close" autocomplete="off" hidden></div>
+<button id="chatbtn" aria-label="Chat">Chat</button>
+<div id="menu">
+<div id="menuin">
+<section data-s="main"><h1>SECRET<br>HITLER</h1><button data-go="play">Play</button><button data-go="settings">Settings</button><button data-go="custom">Customize Character</button><small>A dark room, a table, the board.</small></section>
+<section data-s="play" hidden><h2>Play</h2><button data-go="single">Singleplayer</button><button data-act="gomulti">Multiplayer</button><button data-go="spec">Spectate Bots</button><button data-back>Back</button></section>
+<section data-s="single" hidden><h2>Singleplayer</h2>
+<div class="row"><label>Preferred role</label><div class="seg" id="segRole"><button data-v="R" class="sel">Random</button><button data-v="L">Liberal</button><button data-v="F">Fascist</button><button data-v="H">Hitler</button></div></div>
+<div class="row"><label>Players</label><div class="step" id="stS" data-min="5" data-max="10"><button data-d="-1">&minus;</button><span>5</span><button data-d="1">+</button></div></div>
+<small>Bots fill the other seats. Preferred role is used when the table has one.</small>
+<button class="go" data-act="startSingle">Start</button><button data-back>Back</button></section>
+<section data-s="spec" hidden><h2>Spectate Bots</h2><div class="row"><label>Players</label><div class="step" id="stP" data-min="5" data-max="10"><button data-d="-1">&minus;</button><span>5</span><button data-d="1">+</button></div></div><small>Watch a full game from a seat. Every player is a bot.</small><button class="go" data-act="startSpec">Start</button><button data-back>Back</button></section>
+<section data-s="multi" hidden><h2>Multiplayer</h2><div class="row"><label>Name</label><input id="mpName" maxlength="20" placeholder="Your name" autocomplete="off"></div><div class="row"><label>Server</label><input id="mpServer" placeholder="auto (ws://localhost:8080 for local files)" autocomplete="off"></div><button data-act="rejoin" id="rejoinBtn" hidden>Rejoin game</button><button data-act="join">Join</button><button data-act="host">Host</button><div class="note"></div><button data-back>Back</button></section>
+<section data-s="join" hidden><h2>Join</h2><div class="row code"><input id="joinCode" maxlength="8" placeholder="LOBBY CODE" autocomplete="off"><button data-act="joinCode">Join</button></div>
+<div class="row"><label>Public lobbies</label><button data-act="refresh">Refresh</button></div>
+<div id="lobbies"><div class="lobhead"><span>Lobby</span><span>Host</span><span>Players</span><span>Turn</span></div><div id="lobRows"><div class="empty">Connecting...</div></div></div>
+<div class="note"></div><button data-back>Back</button></section>
+<section data-s="host" hidden><h2>Host</h2>
+<div class="row"><label>Lobby name</label><input id="lobName" maxlength="24" placeholder="My table" autocomplete="off"></div>
+<div class="row"><label>Visibility</label><div class="seg" id="segVis"><button class="sel">Public</button><button>Private</button></div></div>
+<div class="row"><label>Max players</label><div class="step" id="stH" data-min="5" data-max="10"><button data-d="-1">&minus;</button><span>10</span><button data-d="1">+</button></div></div>
+<div class="row"><label>Turn time limit</label><div class="seg" id="segTurn"><button data-v="20">20s</button><button data-v="40" class="sel">40s</button><button data-v="60">60s</button><button data-v="off">Off</button></div></div>
+<small>Two timeouts and a bot takes your seat (not enforced yet).</small>
+<button class="go" data-act="create">Create lobby</button><div class="note"></div><button data-back>Back</button></section>
+<section data-s="lobby" hidden><h2 id="lobTitle">Lobby</h2><div class="row"><label>Code</label><b id="lobCode" class="bigcode"></b></div><small id="lobInfo"></small>
+<div id="lobPlayers"></div><div id="lobLog"></div><div class="row code"><input id="lobIn" maxlength="200" placeholder="Say something..." autocomplete="off"></div>
+<button class="go" id="lobStart" data-act="lobStart" hidden>Start (test table)</button><small id="lobWait">Waiting for the host to start.</small>
+<small>Test build: starting opens a local table seated with these names (bots fill empty seats). Gameplay is not synchronised yet.</small><div class="note"></div><button data-act="lobLeave">Leave lobby</button></section>
+<section data-s="settings" hidden><h2>Settings</h2>
+<div class="row"><label>Volume</label><input type="range" id="setVol" min="0" max="1" step="0.05"><output></output></div>
+<div class="row"><label>Look speed</label><input type="range" id="setSens" min="0.5" max="2" step="0.05"><output></output></div>
+<div class="row"><label>Debug overlay (F3)</label><input type="checkbox" id="setDbg"></div>
+<button data-go="controls">Controls</button><button data-back>Back</button></section>
+<section data-s="controls" hidden><h2>Controls</h2><div class="ctl"><b>Look</b><span>mouse · A/D/W/S or arrows · right stick · touch-drag</span><b>Select</b><span>click · Tab / arrows + Enter · D-pad + A · tap</span><b>Role card</b><span>hold R · Y · Role button</span><b>Party card</b><span>hold P · Back/View · Party button</span><b>Player voice</b><span>right-click a player · V · B · long-press / Voice button</span><b>Move log</b><span>L</span><b>Chat</b><span>T (Enter send, Esc close)</span><b>Bots vote NO</b><span>hold 0 · LT</span><b>Microphone</b><span>M</span><b>Change view</b><span>C · View button · R-stick click</span><b>Debug gun</b><span>G (become President with the gun)</span><b>Pause</b><span>Esc · Start</span></div><button data-back>Back</button></section>
+<section data-s="custom" hidden><h2>Customize Character</h2>
+<div class="row"><label>Hat</label><div class="seg"><button data-look="hat" data-v="fedora">Hat</button><button data-look="hat" data-v="none">No hat</button></div></div>
+<div class="row"><label>Mustache</label><div class="seg"><button data-look="must" data-v="0">None</button><button data-look="must" data-v="1">Mustache</button></div></div>
+<div class="row"><label>Suit</label><div class="sws" id="swSuit"></div></div>
+<div class="row"><label>Tie</label><div class="sws" id="swTie"></div></div>
+<div class="row"><label>Shirt</label><div class="sws" id="swShirt"></div></div>
+<button data-back>Back</button></section>
+<section data-s="pause" hidden><h2>Paused</h2><button data-act="resume">Resume</button><button data-go="settings">Settings</button><button data-go="controls">Controls</button><button data-act="leave">Leave to title</button></section>
+</div></div>
+<script src="js/assets.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/art.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/config.js"></script>
+<script src="js/net.js"></script>
+<script src="js/voice.js"></script>
+<script src="js/duel.js"></script>
+</body>
+</html>

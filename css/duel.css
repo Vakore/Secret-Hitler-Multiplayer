@@ -40,7 +40,7 @@ body.pick #gl{cursor:pointer}
 
 #menu{position:fixed;inset:0;z-index:20;display:none;align-items:center;background:linear-gradient(90deg,rgba(0,0,0,.88) 0,rgba(0,0,0,.6) 38%,rgba(0,0,0,0) 70%)}
 #menu.on{display:flex}#menu.ingame{background:rgba(0,0,0,.72);justify-content:center}
-#menuin{width:min(440px,92vw);margin-left:6vw;max-height:94vh;overflow:auto}#menu.ingame #menuin{margin:0}
+#menuin{box-sizing:border-box;width:min(470px,94vw);padding:6px 14px 6px 6px;margin-left:5vw;max-height:94vh;overflow:auto}#menu.ingame #menuin{margin:0}
 #menu section{display:flex;flex-direction:column;gap:12px}#menu section[hidden]{display:none}
 #menu h1{font-size:clamp(40px,7vw,78px);letter-spacing:.18em;margin:0 0 18px;color:#e8a23a;line-height:1.05;text-shadow:0 4px 18px #000}
 #menu h2{font-size:26px;letter-spacing:.22em;text-transform:uppercase;margin:0 0 6px;color:#e8a23a}

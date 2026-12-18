@@ -908,6 +908,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   slider('setSens', 'sens', (v) => v.toFixed(2) + 'x');
   $('setDbg').checked = SET.dbg; $('setDbg').addEventListener('change', (e) => { SET.dbg = e.target.checked; saveSet(); if (inGame && !Net.lobby) $('dbg').hidden = !SET.dbg; });
   for (const b of menuEl.querySelectorAll('#segTurn button')) b.classList.toggle('sel', (SET.turn === 0 ? 'off' : String(SET.turn)) === b.dataset.v);
+  if (window.SH_SERVER) { $('mpServerRow').hidden = true; $('mpServerRow').style.display = 'none'; SET.srv = ''; } // hosted version: the server is fixed in js/config.js
   $('mpServer').value = SET.srv || '';
   try { $('mpName').value = localStorage.getItem('shname') || ''; } catch (e) { /* ignore */ }
   $('mpName').addEventListener('input', () => { try { localStorage.setItem('shname', $('mpName').value); } catch (e) { /* ignore */ } });

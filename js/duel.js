@@ -87,9 +87,10 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   const SHIRTS = [['White', [0.92, 0.92, 0.9]], ['Cream', [0.85, 0.8, 0.64]], ['Sky', [0.6, 0.75, 0.92]], ['Pink', [0.92, 0.66, 0.72]], ['Grey', [0.55, 0.55, 0.58]], ['Black', [0.06, 0.06, 0.07]]];
   const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 3500); };
   const Mic = { stream: null, on: false, err: '',
-    async request() { if (this.stream) return true; try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); this.on = true; this.err = ''; } catch (e) { this.err = e && e.name === 'NotAllowedError' ? 'Microphone permission denied' : 'No microphone available'; this.on = false; } this.ui(); return !!this.stream; },
-    toggle() { if (!this.stream) { toast(this.err || 'No microphone enabled (open Multiplayer to enable it)'); return; } this.on = !this.on; this.stream.getAudioTracks().forEach((t) => { t.enabled = this.on; }); toast(this.on ? 'Microphone on' : 'Microphone muted'); this.ui(); },
-    ui() { const e = $('micind'); e.className = this.stream ? (this.on ? 'on' : 'off') : 'none'; e.textContent = this.stream ? (this.on ? 'MIC ON' : 'MIC OFF') : 'NO MIC'; e.title = 'M toggles the microphone'; } };
+    async request() { if (this.stream) return true; try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); this.on = true; this.err = ''; } catch (e) { this.err = e && e.name === 'NotAllowedError' ? 'Microphone permission denied' : 'No microphone available'; this.on = false; } this.ui(); if (this.stream && window.VoiceNet) VoiceNet.setStream(this.stream); return !!this.stream; },
+    toggle() { if (!this.stream) { toast('Requesting microphone...'); this.request().then((ok) => toast(ok ? 'Microphone on' : (this.err || 'No microphone'))); return; } this.on = !this.on; this.stream.getAudioTracks().forEach((t) => { t.enabled = this.on; }); toast(this.on ? 'Microphone on' : 'Microphone muted'); this.ui(); },
+    ui() { const e = $('micind'); e.className = this.stream ? (this.on ? 'on' : 'off') : 'none'; e.textContent = this.stream ? (this.on ? 'MIC ON' : 'MIC OFF') : 'NO MIC'; e.title = 'Click (or press M) to toggle the microphone'; } };
+  $('micind').addEventListener('click', (e) => { e.stopPropagation(); Mic.toggle(); }); $('micind').addEventListener('pointerdown', (e) => e.stopPropagation());
   let mHeld = false, time = 0, paused = false, menuOn = true, inGame = false;
   const SET = Object.assign({ vol: 0.8, sens: 1, dbg: false, turn: 40, srv: '', look: { costume: 'none', hat: 'fedora', hair: 'crop', hairCol: 1, must: 'none', suit: 0, tie: 0, shirt: 0 } }, (() => { try { return JSON.parse(localStorage.getItem('shset') || '{}'); } catch (e) { return {}; } })());
   SET.look = Object.assign({ costume: 'none', hat: 'fedora', hair: 'crop', hairCol: 1, must: 'none', suit: 0, tie: 0, shirt: 0 }, SET.look); if (SET.look.must === true) SET.look.must = 'pencil'; else if (SET.look.must === false) SET.look.must = 'none';
@@ -842,8 +843,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await rs(1800); el.classList.add('show'); await rs(6200); el.classList.remove('show'); await rs(900); el.classList.remove('on'); await rs(1700);
     }
     if (opt.mp) { // multiplayer: the table returns to its lobby (the page reloads and resumes the same seat)
-      G.toLobby = () => { if (G.leaving) return; G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'again', seed: SY ? SY.seed : undefined }); try { sessionStorage.setItem('shBack', JSON.stringify({ token: Net.token, url: Net.url, name: Net.name, code: Net.lobby && Net.lobby.code })); } catch (e) { /* ignore */ } setTimeout(() => { location.href = location.pathname; }, 150); };
-      $('endmenu').hidden = false; $('endmenu').onclick = () => { G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 60); };
+      G.toLobby = () => { if (G.leaving) return; G.leaving = true; try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } clearInterval(G.endTimer); Net.send({ t: 'again', seed: SY ? SY.seed : undefined }); try { sessionStorage.setItem('shBack', JSON.stringify({ token: Net.token, url: Net.url, name: Net.name, code: Net.lobby && Net.lobby.code })); } catch (e) { /* ignore */ } setTimeout(() => { location.href = location.pathname; }, 150); };
+      $('endmenu').hidden = false; $('endmenu').onclick = () => { G.leaving = true; try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } clearInterval(G.endTimer); Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 60); };
     }
     $('endbtn').onclick = () => { if (opt.mp && G.toLobby) G.toLobby(); else setTimeout(() => { location.href = location.pathname; }, 60); };
     (async () => { if (G.human && !opt.noIntro && !(SY && SY.log.length)) await intro(); for (;;) await round(); })();
@@ -901,7 +902,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   setInterval(() => { if (screen === 'lobby' && $('lobVoice')) $('lobVoice').textContent = voiceText(); else if (inGame && window.VoiceNet && VoiceNet.active) { const e = $('micind'), st = VoiceNet.status().split(' '); if (Mic.stream) e.textContent = (Mic.on ? 'MIC ON' : 'MIC OFF') + (st[0] === 'ok' ? ' · ' + st[1] + ' VOICE' : st[0] === 'failed' ? ' · NO LINK' : ''); else e.textContent = 'NO MIC' + (st[0] === 'ok' ? ' · ' + st[1] + ' VOICE' : st[0] === 'failed' ? ' · NO LINK' : ''); } }, 800);
   Net.on('chat', (m) => { if (screen === 'lobby') lobLog(m.name, m.text); });
   Net.on('sys', (m) => { if (screen === 'lobby') lobLog('', '* ' + m.text); });
-  Net.on('start', (m) => { if (inGame) return; const ids = m.ids || [], K = ids.length, mi = Math.max(0, ids.indexOf(Net.id)); startGame(Math.max(5, K), { mp: true, rejoin: !!m.rejoin, sync: { me: mi, K, gnames: m.names, gids: ids, seed: m.seed, log: m.log || [], looks: m.looks || [] } }); });
+  Net.on('start', (m) => { if (inGame) return; try { sessionStorage.setItem('shIn', '1'); } catch (e) { /* ignore */ } const ids = m.ids || [], K = ids.length, mi = Math.max(0, ids.indexOf(Net.id)); startGame(Math.max(5, K), { mp: true, rejoin: !!m.rejoin, sync: { me: mi, K, gnames: m.names, gids: ids, seed: m.seed, log: m.log || [], looks: m.looks || [] } }); });
   Net.on('close', () => { if (screen === 'lobby') { if (window.VoiceNet) VoiceNet.stop(); stack = []; screen = ''; show('multi'); note('Disconnected from the server.'); } });
   $('lobIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = $('lobIn').value.trim(); if (t) Net.send({ t: 'chat', text: t }); $('lobIn').value = ''; } });
   const acts = {
@@ -916,7 +917,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     refresh: () => mpList(),
     lobStart: () => { Net.send({ t: 'look', look: SET.look }); Net.send({ t: 'start' }); },
     lobLeave: () => { if (window.VoiceNet) VoiceNet.stop(); Net.send({ t: 'leave' }); stack = []; screen = ''; show('multi'); },
-    resume: () => togglePause(), leave: () => { location.href = location.pathname; },
+    resume: () => togglePause(), leave: () => { try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } location.href = location.pathname; },
   };
   menuEl.addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return; initSound(); Sound.play('click');
@@ -986,8 +987,13 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   syncLook();
   show('main', false); menuEl.classList.add('on');
   if (SET.mpName) $('mpName').value = SET.mpName; if (SET.srv) $('mpServer').value = SET.srv;
+  ['pointerdown', 'keydown', 'touchend'].forEach((ev) => addEventListener(ev, () => { if (window.VoiceNet && VoiceNet.ctx && VoiceNet.ctx.state === 'suspended') VoiceNet.ctx.resume().catch(() => {}); }, { passive: true }));
+  const inGameFlag = () => { try { return sessionStorage.getItem('shIn') === '1'; } catch (e) { return false; } };
   const backTo = (() => { try { const v = sessionStorage.getItem('shBack'); sessionStorage.removeItem('shBack'); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
   if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { const f = Net.on('resume-failed', () => { Net.off('resume-failed', f); if (backTo.code) Net.send({ t: 'join', code: backTo.code }); }); Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows
+  else if (inGameFlag() && !q.has('auto')) { /* the page was refreshed during a multiplayer game: reconnect and take the seat back automatically */
+    (async () => { await Mic.request(); for (let t = 0; t < 8 && !inGame; t++) { try { await Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || myName()); } catch (e) { await new Promise((r) => setTimeout(r, 1500)); continue; } await new Promise((r) => setTimeout(r, 900)); if (inGame) break; if (Net.rejoinInfo) { Net.rejoin(); await new Promise((r) => setTimeout(r, 1500)); } } if (!inGame) { try { sessionStorage.removeItem('shIn'); } catch (e) { /* ignore */ } showRejoin(); } })();
+  }
   else if (SET.mp && !q.has('auto')) Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || 'Player').then(showRejoin, () => {}); // quietly look for a game to rejoin
   if (q.has('auto')) startGame(Math.max(2, Math.min(10, +q.get('n') || 2)), { role: q.get('role') || 'R', spectate: q.has('spec'), noIntro: !q.has('intro') }); else requestAnimationFrame(menuFrame);
 })();

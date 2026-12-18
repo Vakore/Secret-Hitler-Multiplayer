@@ -17,7 +17,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
   const lobbies = new Map(), clients = new Map(), tokens = new Map(), lastGame = new Map(); let nextId = 1; // lastGame: stable player key (pid) -> code of the lobby they most recently entered
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.2 (lobby return, random first president)'); }
+    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.3 (lobby return, instant rejoin after refresh)'); }
     if (p === '/') p = '/index.html';
     const f = path.normalize(path.join(root, p));
     if (!f.startsWith(path.normalize(root)) || f.includes(`${path.sep}server${path.sep}`) || f.includes('node_modules')) { res.writeHead(403); return res.end('forbidden'); }
@@ -64,7 +64,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
       }
       const L = c.lobby && lobbies.get(c.lobby);
       switch (m.t) {
-        case 'hello': c.name = clean(m.name, 20) || c.name; if (m.look) c.look = cleanLook(m.look); { const pid = clean(m.pid, 40); if (pid.length >= 8) c.pid = pid; } send(c, { t: 'welcome', id: c.id, name: c.name }); send(c, { t: 'rejoin', info: rejoinOffer(c) }); break;
+        case 'hello': c.name = clean(m.name, 20) || c.name; if (m.look) c.look = cleanLook(m.look); { const pid = clean(m.pid, 40); if (pid.length >= 8) c.pid = pid; } if (c.pid && !c.lobby) for (const o of [...clients.values()]) { /* a refreshed page: its old socket may not have closed yet - release that seat now so the rejoin offer is immediate */ if (o !== c && o.pid === c.pid && o.lobby) { const ol = lobbies.get(o.lobby); if (ol && ol.started) { clearTimeout(o.timer); const ow = o.ws; o.ws = null; forget(o); try { ow && ow.close(); } catch (e) { /* ignore */ } } } } send(c, { t: 'welcome', id: c.id, name: c.name }); send(c, { t: 'rejoin', info: rejoinOffer(c) }); break;
         case 'look': c.look = cleanLook(m.look); break;
         case 'h': { if (!L || !L.started) return; const nw = Date.now(); if (nw - (c.ht || 0) < 60) return; c.ht = nw; const y = +m.y, p = +m.p; if (!isFinite(y) || !isFinite(p)) return; for (const id of L.players) if (id !== c.id) send(clients.get(id), { t: 'h', id: c.id, y, p }); break; }
         case 'ping': send(c, { t: 'pong', ts: m.ts }); break;

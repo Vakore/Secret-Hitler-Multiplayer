@@ -85,7 +85,7 @@ body:not(.ingame) #partybtn{display:none!important}
 #hudtl button{font:inherit;font-size:12px;letter-spacing:.14em;text-transform:uppercase;background:rgba(15,10,6,.75);color:#f1e3c1;border:1px solid #c9a24a;border-radius:3px;padding:6px 11px;cursor:pointer}#hudtl button.on,#hudtl button:hover{background:#c9a24a;color:#1a1008}
 #bars{display:inline-flex;align-items:flex-end;gap:2px;height:16px}#bars i{display:block;width:4px;background:#3a3226}#bars i:nth-child(1){height:4px}#bars i:nth-child(2){height:7px}#bars i:nth-child(3){height:10px}#bars i:nth-child(4){height:13px}#bars i:nth-child(5){height:16px}
 #bars.g i.on{background:#7fe08a}#bars.y i.on{background:#e8c23a}#bars.r i.on{background:#e8603a}
-#micind{font-size:11px;letter-spacing:.12em;padding:3px 7px;border-radius:3px;border:1px solid #5a4a2a;color:#8a7a5c}#micind.on{color:#7fe08a;border-color:#7fe08a}#micind.off{color:#e8603a;border-color:#e8603a}
+#micind{cursor:pointer;pointer-events:auto;font-size:11px;letter-spacing:.12em;padding:3px 7px;border-radius:3px;border:1px solid #5a4a2a;color:#8a7a5c}#micind.on{color:#7fe08a;border-color:#7fe08a}#micind.off{color:#e8603a;border-color:#e8603a}
 #dbg{top:56px!important}
 body:not(.ingame) #hudtl{display:none}
 

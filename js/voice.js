@@ -27,6 +27,7 @@
       if (!V.active) return; const id = m.from, d = m.data || {};
       try {
         if (d.k === 'offer') { const p = make(id); await p.pc.setRemoteDescription(d.sdp); p.remote = true; for (const c of p.pend.splice(0).concat(early.get(id) || [])) await p.pc.addIceCandidate(c).catch(() => {}); early.delete(id); const a = await p.pc.createAnswer(); await p.pc.setLocalDescription(a); net.send({ t: 'rtc', to: id, data: { k: 'answer', sdp: p.pc.localDescription } }); }
+        else if (d.k === 'reset') { if (me < id) offer(id); }
         else if (d.k === 'answer') { const p = V.peers.get(id); if (p && p.pc.signalingState === 'have-local-offer') { await p.pc.setRemoteDescription(d.sdp); p.remote = true; for (const c of p.pend.splice(0)) await p.pc.addIceCandidate(c).catch(() => {}); } }
         else if (d.k === 'ice') { const p = V.peers.get(id); if (!p) { early.set(id, (early.get(id) || []).concat([d.c])); } else if (p.remote) await p.pc.addIceCandidate(d.c).catch(() => {}); else p.pend.push(d.c); }
       } catch (e) { /* ignore a bad signal */ }
@@ -37,6 +38,8 @@
       offF = n.on('rtc', onSignal); recF = n.on('reconnected', () => { if (V.active) V.sync(V.want); });
       V.sync(ids);
     };
+    /* the microphone became available after the connections were made: rebuild them so we actually send audio (the lower id re-offers; the higher id asks it to) */
+    V.setStream = function (s) { if (!V.active || !s || s === stream) return; stream = s; for (const id of [...V.peers.keys()]) { if (me < id) offer(id); else net.send({ t: 'rtc', to: id, data: { k: 'reset' } }); } };
     V.want = [];
     V.sync = function (ids) { V.want = ids.slice(); for (const id of [...V.peers.keys()]) if (!ids.includes(id)) kill(id); for (const id of ids) if (me < id && (!V.peers.has(id) || V.peers.get(id).state === 'failed' || V.peers.get(id).state === 'closed')) offer(id); };
     V.stop = function () { V.active = false; for (const id of [...V.peers.keys()]) kill(id); if (net) { if (offF) net.off('rtc', offF); if (recF) net.off('reconnected', recF); } offF = recF = null; };

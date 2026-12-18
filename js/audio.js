@@ -2,7 +2,7 @@
 'use strict';
 const Sound = (() => {
   let ctx = null, master, sfxBus, ambBus, musicBus, noiseBuf, ambNodes = [], musicTimer = null;
-  const vol = { master: 0.8, sfx: 0.9, amb: 0.5, music: 0.35 };
+  const vol = { master: 0.8, sfx: 0.9, amb: 0.2, music: 0.35 };
   let enabled = true;
 
   function init() {

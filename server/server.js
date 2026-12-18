@@ -59,7 +59,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
         clearTimeout(o.timer); if (!o.dropped && o.ws) { const old = o.ws; o.ws = null; try { old.terminate(); } catch (e) { /* ignore */ } } clients.delete(c.id); tokens.delete(c.token); o.ws = ws; o.dropped = false; o.alive = true; c = o;
         ws.on('pong', () => { c.alive = true; });
         const lb = c.lobby && lobbies.get(c.lobby); send(c, { t: 'welcome', id: c.id, token: c.token, name: c.name }); send(c, { t: 'resumed', lobby: lb ? lobbyInfo(lb) : null });
-        if (lb) { for (const id of lb.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} reconnected` }); pushLobby(lb); }
+        if (lb) { c.returning = false; for (const id of lb.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} reconnected` }); pushLobby(lb); if (lb.started && lb.ids && lb.ids.includes(c.id)) send(c, { t: 'start', seed: lb.seed, names: lb.names, ids: lb.ids, looks: lb.looks, turn: lb.turn, rejoin: true, log: lb.log }); }
         return;
       }
       const L = c.lobby && lobbies.get(c.lobby);
@@ -103,6 +103,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
           const key = `${k}|${r}|${g}`; if (L.keys.has(key)) return; L.keys.add(key);
           logEv(L, { k, r, g, v: e.v === undefined ? null : e.v, bot: e.bot ? 1 : 0 }); break; }
         case 'gsync': { if (!L || !L.started) return; for (const ev of L.log.slice(Math.max(0, m.from | 0))) send(c, { t: 'g', ev }); break; }
+        case 'again': { c.returning = true; if (L && L.started) { L.started = false; L.ids = null; L.names = null; L.looks = null; L.log = []; L.keys = new Set(); L.away.clear(); L.seed = null; pushLobby(L); } break; } // game over: the table goes back to the lobby
         case 'rtc': { if (!L || typeof m.to !== 'number' || !L.players.has(m.to) || m.to === c.id) return; if (JSON.stringify(m.data || '').length > 12000) return; send(clients.get(m.to), { t: 'rtc', from: c.id, data: m.data }); break; }
         case 'start': {
           if (!L || L.host !== c.id) return send(c, { t: 'error', msg: 'Only the host can start.' });
@@ -114,7 +115,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
     ws.on('close', (code) => {
       if (ws !== c.ws) return; // an old socket that was replaced by a resumed one
       const L = c.lobby && lobbies.get(c.lobby);
-      if (!L || !grace || code === 1000 || code === 1001 || code === 1005) return forget(c); // clean close = the player left; anything else = a dropped connection, hold the seat
+      if (!L || !grace || (!c.returning && (code === 1000 || code === 1001 || code === 1005))) return forget(c); // clean close = the player left; anything else = a dropped connection, hold the seat
       c.dropped = true; c.ws = null; for (const id of L.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} lost connection` }); pushLobby(L);
       c.timer = setTimeout(() => { if (c.dropped) { const l2 = c.lobby && lobbies.get(c.lobby); if (l2) for (const id of l2.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} timed out` }); forget(c); } }, grace);
     });

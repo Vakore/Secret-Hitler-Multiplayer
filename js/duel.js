@@ -344,7 +344,9 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const ro = $('roster'); ro.innerHTML = '<div class="rtab"></div>' + G.roles.map((x, i) => { const px = 50 + SEAT[i].x / (HX + 0.26) * 41, py = 50 + SEAT[i].z / (HZ + 0.26) * 41; return `<div class="rp ${x}${i === 0 && G.human ? ' me' : ''}" style="left:${px}%;top:${py}%"><b>${NAME[i]}${!G.alive[i] ? ' ✕' : ''}</b><i>${roleName[x]}</i></div>`; }).join('');
       ro.classList.add('on'); document.body.classList.add('over');
       say('result', `${side === 'L' ? 'Liberals win' : side === 'F' ? 'Fascists win' : 'Game over'}<small>${msg}</small>`); $('result').className = 'on ' + (side === 'L' ? 'good' : 'bad'); Sound.play(side === 'L' ? 'win' : 'lose');
-      await wait(1.2); G.over = true; $('end').classList.add('on'); $('endbtn').focus(); await new Promise(() => {});
+      await wait(1.2); G.over = true; $('end').classList.add('on'); $('endbtn').focus();
+      if (G.toLobby) { let left = 12; const eb = $('endbtn'), tk = () => { eb.textContent = `Back to lobby (${left})`; if (left-- <= 0) { clearInterval(G.endTimer); G.toLobby(); } }; tk(); G.endTimer = setInterval(tk, 1000); }
+      await new Promise(() => {});
     }
     const checkWin = async () => {
       if (G.lib >= 5) { await win('L', 'five Liberal policies'); return true; }
@@ -416,8 +418,9 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const top = G.deck.slice(0, 3), cs = top.map((t, k) => mkPol(t, DECK[0], PB + 0.0012 + CT * (G.deck.length + 1.5 + (2 - k)), DECK[1]));
       await Promise.all(cs.map(async (c, k) => { await wait(k * 0.16); Sound.play('card'); await fly(c, stackW(P, k), 0.65, { yaw: SEAT[P].yaw, tilt: Math.PI / 2, flip: 1, arc: 0.18 }); }));
       await takeStack(P, cs);
+      if (H(P)) { const lab = ['TOP', 'MIDDLE', 'BOTTOM'], sub = ['drawn first', 'drawn second', 'drawn last']; $('peek').innerHTML = '<div class="pk-h">Top 3 of the draw pile, as laid out in your hand (left to right)</div><div class="pk-row">' + top.map((t, k) => ({ t, k })).reverse().map(({ t, k }) => `<div class="pk-c ${t}${k === 0 ? ' first' : ''}"><i>${k + 1}</i><b>${t === 'L' ? 'LIBERAL' : 'FASCIST'}</b><span>${lab[k]}</span><small>${sub[k]}</small></div>`).join('<em>&rarr;</em>') + '</div><div class="pk-f">They go back in this same order</div>'; $('peek').hidden = false; }
       if (SY) await decide('pk', P, async () => { await choose(0, cs, 'Click (or Enter) to put them back'); return 1; }, () => 1); else if (H(P)) await choose(0, cs, 'Click (or Enter) to put them back'); else { await choose(P, [], ''); await wait(1); }
-      say('prompt', '', false);
+      say('prompt', '', false); $('peek').hidden = true;
       await Promise.all([armTo(P, 1, gripAt([STACK[0], 0.2, STACK[2]], 1), 0.55), ...cs.map((c) => Promise.all([tween(c, 'th', Math.PI / 2, 0.55), tween(c, 'fh', 1, 0.55), tween(c, 'fan', 0, 0.55)]))]);
       cs.forEach(release); armRest(P, 1, 0.6);
       await Promise.all(cs.map(async (c, k) => { await wait(k * 0.1); await fly(c, [DECK[0], PB + 0.0012 + CT * (G.deck.length + 1.5 + (2 - k)), DECK[1]], 0.7, { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, arc: 0.2 }); }));
@@ -513,7 +516,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     };
     const confirmFocus = () => { const pk = G.pick; if (pk && pk.items.length) humanPick(pk.items[pk.sel % pk.items.length]); };
     canvas.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') { const t = IN.touch; if (t && t.id === e.pointerId) { const dx = e.clientX - t.x, dy = e.clientY - t.y; if (Math.hypot(e.clientX - t.sx, e.clientY - t.sy) > 10) t.drag = true; if (t.drag) { IN.yaw = Math.max(-YMAX - 0.05, Math.min(YMAX + 0.05, IN.yaw - dx * 0.006)); IN.pitch = Math.max(-0.5, Math.min(0.5, IN.pitch - dy * 0.004)); } t.x = e.clientX; t.y = e.clientY; } return; }
+      if (e.pointerType === 'touch') { const t = IN.touch; if (t && t.id === e.pointerId) { const dx = e.clientX - t.x, dy = e.clientY - t.y; if (Math.hypot(e.clientX - t.sx, e.clientY - t.sy) > 10) t.drag = true; if (t.drag) { IN.yaw = Math.max(-YMAX - 0.05, Math.min(YMAX + 0.05, IN.yaw - dx * 0.012)); IN.pitch = Math.max(-1.02, Math.min(1.02, IN.pitch - dy * 0.008)); } t.x = e.clientX; t.y = e.clientY; } return; }
       setLast('mouse'); setMouse(e);
     });
     canvas.addEventListener('pointerdown', (e) => {
@@ -572,7 +575,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       if (paused) return;
       const pads = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null; for (const x of pads) if (x && x.connected) { gp = x; break; } if (!gp) return;
       const dz = (v) => (Math.abs(v) < 0.18 ? 0 : v), ax = (i) => dz(gp.axes[i] || 0), bt = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), prev = IN.pad.prev;
-      const rx = ax(2), ry = ax(3); if (rx || ry) { setLast('pad'); IN.yaw = Math.max(-YMAX - 0.05, Math.min(YMAX + 0.05, IN.yaw - rx * 2.4 * SET.sens * dt)); IN.pitch = Math.max(-0.5, Math.min(0.5, IN.pitch - ry * 1.2 * dt)); }
+      const rx = ax(2), ry = ax(3); if (rx || ry) { setLast('pad'); IN.yaw = Math.max(-YMAX - 0.05, Math.min(YMAX + 0.05, IN.yaw - rx * 4.8 * SET.sens * dt)); IN.pitch = Math.max(-1.02, Math.min(1.02, IN.pitch - ry * 2.4 * dt)); }
       const lx = ax(0), edge = (name, now) => { const was = prev[name]; prev[name] = now; return now && !was; };
       const L = edge('l', bt(14) || bt(4) || lx < -0.6), R = edge('r', bt(15) || bt(5) || lx > 0.6), A = edge('a', bt(0)), X = edge('x', bt(2)), Bb = edge('b', bt(1));
       if (vOpen >= 0) { const v = VOICE[vOpen]; if (L || R) { v.vol = Math.max(0, Math.min(2, Math.round((v.vol + (R ? 0.1 : -0.1)) * 20) / 20)); vvol.value = v.vol; vSync(); } if (A) { v.mute = !v.mute; vmute.checked = v.mute; } if (Bb) closeVoice(); return; }
@@ -703,14 +706,14 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const EYEP = [SEAT[0].x + Math.sin(SEAT[0].yaw) * 0.08, 1.2, SEAT[0].z + Math.cos(SEAT[0].yaw) * 0.08]; // a little toward the table
     function updateCamera(dt) {
       pollPad(dt);
-      const K = IN.keys, k = Math.min(1, dt * 4); let ty, tp;
+      const K = IN.keys, k = Math.min(1, dt * 8); let ty, tp;
       if (IN.last === 'mouse') {
         const sh = (v) => Math.sign(v) * Math.pow(Math.max(0, Math.abs(v) - 0.2) / 0.8, 1.4);
         const gain = G.pick ? 0.7 : 1, nx = sh((M.x - 0.5) * 2), ny = sh((M.y - 0.5) * 2);
-        ty = Math.max(-YMAX, Math.min(YMAX, -nx * YMAX * gain * SET.sens)); tp = cam.base - ny * 0.4 * (G.pick ? 0.4 : 1);
+        ty = Math.max(-YMAX, Math.min(YMAX, -nx * YMAX * gain * SET.sens)); tp = cam.base - ny * 0.92 * (G.pick ? 0.4 : 1);
       } else {
         const yv = (K.has('a') || K.has('arrowleft') ? 1 : 0) - (K.has('d') || K.has('arrowright') ? 1 : 0), pv = (K.has('w') || K.has('arrowup') ? 1 : 0) - (K.has('s') || K.has('arrowdown') ? 1 : 0);
-        IN.yaw = Math.max(-YMAX, Math.min(YMAX, IN.yaw + yv * 2.0 * SET.sens * dt)); IN.pitch = Math.max(-0.5, Math.min(0.5, IN.pitch + pv * 1.0 * dt));
+        IN.yaw = Math.max(-YMAX, Math.min(YMAX, IN.yaw + yv * 4.0 * SET.sens * dt)); IN.pitch = Math.max(-1.02, Math.min(1.02, IN.pitch + pv * 2.0 * dt));
         IN.yaw = Math.max(-YMAX, Math.min(YMAX, IN.yaw)); ty = IN.yaw; tp = cam.base + IN.pitch;
       }
       cam.yaw += (ty - cam.yaw) * k; cam.pitch += (tp - cam.pitch) * k;
@@ -774,8 +777,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
         r.draw(W.chair, sm, { tint: [0.16, 0.12, 0.09, 1], spec: 0.15 }); r.draw(W.cushion, sm, { tint: [0.1, 0.08, 0.08, 1] });
         const b = bots[i];
         if (!G.alive[i]) { /* dead: the head no longer updates */ }
-        else if (i === 0 && G.human) { b.yaw = Math.max(-1.3, Math.min(1.3, cam.yaw)); b.pitch = Math.max(-0.4, Math.min(0.7, -cam.pitch)); }
-        else if (SY && toG(i) < SY.K && !goneNow(i) && heads[toG(i)] && time - heads[toG(i)].t < 3) { const hd = heads[toG(i)], k = Math.min(1, dt * 8); b.yaw += (Math.max(-1.3, Math.min(1.3, hd.y)) - b.yaw) * k; b.pitch += (Math.max(-0.4, Math.min(0.7, -hd.p)) - b.pitch) * k; }
+        else if (i === 0 && G.human) { b.yaw = Math.max(-1.3, Math.min(1.3, cam.yaw)); b.pitch = Math.max(-0.8, Math.min(0.95, -cam.pitch)); }
+        else if (SY && toG(i) < SY.K && !goneNow(i) && heads[toG(i)] && time - heads[toG(i)].t < 3) { const hd = heads[toG(i)], k = Math.min(1, dt * 8); b.yaw += (Math.max(-1.3, Math.min(1.3, hd.y)) - b.yaw) * k; b.pitch += (Math.max(-0.8, Math.min(0.95, -hd.p)) - b.pitch) * k; }
         else if (i > 0) { const t = G.focus, q = SEAT[t]; let a = t === i ? 0 : wrap(Math.atan2(q.x - SEAT[i].x, q.z - SEAT[i].z) - SEAT[i].yaw); a = Math.max(-0.9, Math.min(0.9, a)) + b.tyaw * 0.3; b.yaw += (a - b.yaw) * Math.min(1, dt * 3); }
         const ao = { phase: i * 1.7, lookYaw: b.yaw, lookPitch: b.pitch, speaking: SY && i > 0 && speakingNow(i), hideHead: i === 0 && G.human && (cam.ov || 0) < 0.5, kick: b.kick, armA: { 1: arms[i][1].a, '-1': arms[i][-1].a }, react: i ? b.react : 99, nod: i && b.nod, shake: i && b.shake, slump: b.dead, out };
         if (i > 0 && G.hoverSeat === i) { const nom = G.pick && G.pick.items.includes(seatItems[i]); W.drawAvatar(looks[i], M4.mul(sm, M4.about(M4.S(1.045), [0, 0.6, 0.1])), time, Object.assign({}, ao, { out: {}, flat: nom ? [0.5, 0.41, 0.15] : [0.42, 0.45, 0.5] })); }
@@ -819,14 +822,18 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     let last = performance.now();
     inGame = true; $('dbg').hidden = SY || !SET.dbg;
     const tick = (n) => { const dt = Math.min(0.1, (n - last) / 1000); last = n; frame(paused ? 0 : dt); requestAnimationFrame(tick); };
-    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
+    assignRoles(); window.Duel = SY ? { VOICE, G, N, SY, win, acts, looks, ring, bots, cam, kill, toG, toL, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) } : { VOICE, G, SEAT, win, gun, kill, power, killPower, POW, cards, pl, cam, bots, items, N, arms, choose: (x) => G.pick && humanPick(typeof x === 'string' ? G.pick.items.find((c) => c.name === x) : G.pick.items[x]) };
     requestAnimationFrame(tick);
     async function intro() {
       const el = $('intro'), rs = (ms) => new Promise((f) => setTimeout(f, ms)); G.roleFlash = 0;
       $('introimg').src = imgOf('r' + G.roles[0]); $('introtxt').innerHTML = roleHtml(); el.classList.add('on'); Sound.play('intro');
       await rs(1800); el.classList.add('show'); await rs(6200); el.classList.remove('show'); await rs(900); el.classList.remove('on'); await rs(1700);
     }
-    $('endbtn').onclick = () => { if (opt.mp) Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 60); };
+    if (opt.mp) { // multiplayer: the table returns to its lobby (the page reloads and resumes the same seat)
+      G.toLobby = () => { if (G.leaving) return; G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'again' }); try { sessionStorage.setItem('shBack', JSON.stringify({ token: Net.token, url: Net.url, name: Net.name })); } catch (e) { /* ignore */ } setTimeout(() => { location.href = location.pathname; }, 150); };
+      $('endmenu').hidden = false; $('endmenu').onclick = () => { G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 60); };
+    }
+    $('endbtn').onclick = () => { if (opt.mp && G.toLobby) G.toLobby(); else setTimeout(() => { location.href = location.pathname; }, 60); };
     (async () => { if (G.human && !opt.noIntro && !(SY && SY.log.length)) await intro(); for (;;) await round(); })();
   }
 
@@ -967,6 +974,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   syncLook();
   show('main', false); menuEl.classList.add('on');
   if (SET.mpName) $('mpName').value = SET.mpName; if (SET.srv) $('mpServer').value = SET.srv;
-  if (SET.mp && !q.has('auto')) Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || 'Player').then(showRejoin, () => {}); // quietly look for a game to rejoin
+  const backTo = (() => { try { const v = sessionStorage.getItem('shBack'); sessionStorage.removeItem('shBack'); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
+  if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows
+  else if (SET.mp && !q.has('auto')) Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || 'Player').then(showRejoin, () => {}); // quietly look for a game to rejoin
   if (q.has('auto')) startGame(Math.max(2, Math.min(10, +q.get('n') || 2)), { role: q.get('role') || 'R', spectate: q.has('spec'), noIntro: !q.has('intro') }); else requestAnimationFrame(menuFrame);
 })();

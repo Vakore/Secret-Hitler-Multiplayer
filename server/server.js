@@ -17,7 +17,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
   const lobbies = new Map(), clients = new Map(), tokens = new Map(), lastGame = new Map(); let nextId = 1; // lastGame: stable player key (pid) -> code of the lobby they most recently entered
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.3 (lobby return, instant rejoin after refresh)'); }
+    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.4 (lobby return, instant rejoin after refresh, abandon game)'); }
     if (p === '/') p = '/index.html';
     const f = path.normalize(path.join(root, p));
     if (!f.startsWith(path.normalize(root)) || f.includes(`${path.sep}server${path.sep}`) || f.includes('node_modules')) { res.writeHead(403); return res.end('forbidden'); }
@@ -81,7 +81,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
           leave(c); lb.players.add(c.id); c.lobby = lb.code; claim(c, lb.code);
           for (const id of lb.players) if (id !== c.id) send(clients.get(id), { t: 'sys', text: `${c.name} joined` });
           pushLobby(lb); break; }
-        case 'leave': leave(c, !!m.final); send(c, { t: 'left' }); send(c, { t: 'rejoin', info: rejoinOffer(c) }); break;
+        case 'leave': if (m.final && !c.lobby && c.pid) { const pl = lobbies.get(lastGame.get(c.pid)); if (pl) { pl.away.delete(c.pid); if (pl.started && !pl.players.size && !pl.away.size) dropLobby(pl); } lastGame.delete(c.pid); } else leave(c, !!m.final); send(c, { t: 'left' }); send(c, { t: 'rejoin', info: rejoinOffer(c) }); break;
         case 'rejoin': {
           if (c.lobby) return send(c, { t: 'error', msg: 'Leave your current game first.' });
           const lb = c.pid && lobbies.get(String(m.code || '').toUpperCase()), a = lb && lb.started && lb.away.get(c.pid);

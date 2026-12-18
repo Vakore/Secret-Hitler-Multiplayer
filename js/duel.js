@@ -880,10 +880,10 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   function renderLobbies(list) {
     $('lobRows').innerHTML = list.length ? list.map((l) => `<button class="lobrow" data-join="${esc(l.code)}"><span>${esc(l.name)}</span><span>${esc(l.hostName)}</span><span>${l.count}/${l.max}</span><span>${l.turn ? l.turn + 's' : 'off'}</span></button>`).join('') : '<div class="empty">No public lobbies found.</div>';
   }
-  let rjDismissed = false;
+  let rjDismissed = false; const rjNoCode = () => { try { return localStorage.getItem('shRjNo'); } catch (e) { return null; } };
   const showRejoin = () => { const i = Net.rejoinInfo, b = $('rejoinBtn'); b.hidden = !i; if (i) b.textContent = `Rejoin game "${i.name}" (${i.code}, ${i.count} playing)`;
-    const pr = $('rjp'); pr.hidden = !(i && !rjDismissed && !inGame); if (i) pr.querySelector('.n').textContent = `"${i.name}" - ${i.count} playing`; };
-  $('rjGo').onclick = async () => { $('rjp').hidden = true; await Mic.request(); Net.rejoin(); }; $('rjNo').onclick = () => { rjDismissed = true; $('rjp').hidden = true; };
+    const pr = $('rjp'); pr.hidden = !(i && !rjDismissed && !inGame && rjNoCode() !== i.code); if (i) pr.querySelector('.n').textContent = `"${i.name}" - ${i.count} playing`; };
+  $('rjGo').onclick = async () => { $('rjp').hidden = true; await Mic.request(); Net.rejoin(); }; $('rjNo').onclick = () => { const i = Net.rejoinInfo; rjDismissed = true; $('rjp').hidden = true; if (i) { try { localStorage.setItem('shRjNo', i.code); } catch (e) { /* ignore */ } Net.send({ t: 'leave', final: true }); Net.rejoinInfo = null; $('rejoinBtn').hidden = true; } };
   Object.defineProperty(Net, 'look', { get: () => SET.look, configurable: true });
   Net.on('rejoin', showRejoin); Net.on('start', showRejoin);
   Net.on('lobbies', (m) => renderLobbies(m.list));

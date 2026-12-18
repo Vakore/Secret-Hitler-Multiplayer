@@ -135,7 +135,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const PLZ = { pres: 0.3, chan: 0.37 }, bots = Array.from({ length: N }, () => ({ pitch: 0.05, yaw: 0, tyaw: 0, react: 99, nod: false, shake: false, dead: 0, kick: 0 }));
     const slotWorld = (i, name) => { const w = toWorld(i, [0, 0.19, PLZ[name]]); return { x: w[0], z: w[2], rot: SEAT[i].yaw }; };
     const mkPl = (name, i) => { const s = slotWorld(i, name); return { name, sd: name === 'pres' ? -1 : 1, x: s.x, y: PY, z: s.z, rot: s.rot, att: false, gp: -1, sliding: false, k: 0, g: 1, ox: 0, oz: 0 }; };
-    const G = { hold: !SY && q.has('hold'), pres: SY ? toL(0) : 0, chan: SY ? toL(1) : 1 % N, round: 0, pick: null, hover: null, lib: 0, fas: 0, tracker: 0, dl: 0, df: 0, deck: [], discard: [], focus: 0, history: [], over: false, alive: Array(N).fill(true), reg: SY ? toL(0) : 0, lastPres: -1, lastChan: -1, inv: new Set(), vetoUsed: false, roles: [], showRole: false, roleFlash: 0 };
+    const firstG = SY ? Math.floor(mul32(hashS('first' + SY.seed))() * N) : Math.floor(Math.random() * N), first = SY ? toL(firstG) : firstG; // the first President is random every game
+    const G = { hold: !SY && q.has('hold'), pres: first, chan: (first + 1) % N, round: 0, pick: null, hover: null, lib: 0, fas: 0, tracker: 0, dl: 0, df: 0, deck: [], discard: [], focus: 0, history: [], over: false, alive: Array(N).fill(true), reg: first, lastPres: -1, lastChan: -1, inv: new Set(), vetoUsed: false, roles: [], showRole: false, roleFlash: 0 };
     const H = (p) => p === 0 && G.human && G.alive[0];
     G.human = !opt.spectate;
     const looks = Array.from({ length: N }, (_, i) => (i === 0 ? lookFrom(SET.look) : Object.assign({}, LOOK, { glasses: true })));
@@ -834,7 +835,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await rs(1800); el.classList.add('show'); await rs(6200); el.classList.remove('show'); await rs(900); el.classList.remove('on'); await rs(1700);
     }
     if (opt.mp) { // multiplayer: the table returns to its lobby (the page reloads and resumes the same seat)
-      G.toLobby = () => { if (G.leaving) return; G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'again' }); try { sessionStorage.setItem('shBack', JSON.stringify({ token: Net.token, url: Net.url, name: Net.name })); } catch (e) { /* ignore */ } setTimeout(() => { location.href = location.pathname; }, 150); };
+      G.toLobby = () => { if (G.leaving) return; G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'again', seed: SY ? SY.seed : undefined }); try { sessionStorage.setItem('shBack', JSON.stringify({ token: Net.token, url: Net.url, name: Net.name, code: Net.lobby && Net.lobby.code })); } catch (e) { /* ignore */ } setTimeout(() => { location.href = location.pathname; }, 150); };
       $('endmenu').hidden = false; $('endmenu').onclick = () => { G.leaving = true; clearInterval(G.endTimer); Net.send({ t: 'leave', final: true }); setTimeout(() => { location.href = location.pathname; }, 60); };
     }
     $('endbtn').onclick = () => { if (opt.mp && G.toLobby) G.toLobby(); else setTimeout(() => { location.href = location.pathname; }, 60); };
@@ -979,7 +980,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
   show('main', false); menuEl.classList.add('on');
   if (SET.mpName) $('mpName').value = SET.mpName; if (SET.srv) $('mpServer').value = SET.srv;
   const backTo = (() => { try { const v = sessionStorage.getItem('shBack'); sessionStorage.removeItem('shBack'); return v ? JSON.parse(v) : null; } catch (e) { return null; } })();
-  if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows
+  if (backTo && backTo.token && !q.has('auto')) { Mic.request(); Net.connect(backTo.url, backTo.name).then(() => { const f = Net.on('resume-failed', () => { Net.off('resume-failed', f); if (backTo.code) Net.send({ t: 'join', code: backTo.code }); }); Net.send({ t: 'resume', token: backTo.token }); }, () => {}); } // back from a finished game: resume the seat, the lobby screen follows
   else if (SET.mp && !q.has('auto')) Net.connect(SET.srv || Net.defaultUrl(), SET.mpName || 'Player').then(showRejoin, () => {}); // quietly look for a game to rejoin
   if (q.has('auto')) startGame(Math.max(2, Math.min(10, +q.get('n') || 2)), { role: q.get('role') || 'R', spectate: q.has('spec'), noIntro: !q.has('intro') }); else requestAnimationFrame(menuFrame);
 })();

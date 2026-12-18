@@ -17,7 +17,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
   const lobbies = new Map(), clients = new Map(), tokens = new Map(), lastGame = new Map(); let nextId = 1; // lastGame: stable player key (pid) -> code of the lobby they most recently entered
   const server = http.createServer((req, res) => {
     let p = decodeURIComponent((req.url || '/').split('?')[0]);
-    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok'); }
+    if (p === '/health') { res.writeHead(200, { 'content-type': 'text/plain' }); return res.end('ok v1.3.2 (lobby return, random first president)'); }
     if (p === '/') p = '/index.html';
     const f = path.normalize(path.join(root, p));
     if (!f.startsWith(path.normalize(root)) || f.includes(`${path.sep}server${path.sep}`) || f.includes('node_modules')) { res.writeHead(403); return res.end('forbidden'); }
@@ -103,7 +103,7 @@ function createServer({ root = path.join(__dirname, '..'), grace = 25000, chatPe
           const key = `${k}|${r}|${g}`; if (L.keys.has(key)) return; L.keys.add(key);
           logEv(L, { k, r, g, v: e.v === undefined ? null : e.v, bot: e.bot ? 1 : 0 }); break; }
         case 'gsync': { if (!L || !L.started) return; for (const ev of L.log.slice(Math.max(0, m.from | 0))) send(c, { t: 'g', ev }); break; }
-        case 'again': { c.returning = true; if (L && L.started) { L.started = false; L.ids = null; L.names = null; L.looks = null; L.log = []; L.keys = new Set(); L.away.clear(); L.seed = null; pushLobby(L); } break; } // game over: the table goes back to the lobby
+        case 'again': { c.returning = true; if (L && L.started && (m.seed === undefined || m.seed === L.seed)) { L.started = false; L.ids = null; L.names = null; L.looks = null; L.log = []; L.keys = new Set(); L.away.clear(); L.seed = null; pushLobby(L); } break; } // game over: the table goes back to the lobby
         case 'rtc': { if (!L || typeof m.to !== 'number' || !L.players.has(m.to) || m.to === c.id) return; if (JSON.stringify(m.data || '').length > 12000) return; send(clients.get(m.to), { t: 'rtc', from: c.id, data: m.data }); break; }
         case 'start': {
           if (!L || L.host !== c.id) return send(c, { t: 'error', msg: 'Only the host can start.' });

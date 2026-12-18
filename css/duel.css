@@ -177,3 +177,7 @@ body[data-menu=cCos] #menuin,body[data-menu=cHat] #menuin,body[data-menu=cHair] 
 @media (max-width:700px){#peek{top:92px;padding:6px 8px}#peek .pk-c{width:74px}}
 #endmenu{font:inherit;font-size:14px;letter-spacing:.15em;text-transform:uppercase;padding:14px 18px;background:rgba(15,10,6,.85);color:#e8d9b0;border:1px solid #c9a24a;border-radius:3px;cursor:pointer}#endmenu:hover{background:#2a1f10}#endmenu[hidden]{display:none}
 #peek .pk-c.first{outline:2px solid #e8c26a;outline-offset:2px}
+body.over #prompt{display:none}
+body.portrait #end.on{top:auto!important;bottom:calc(var(--ph, 300px) + 14px);flex-direction:column;align-items:stretch;gap:8px;width:min(86vw,340px)}
+body.portrait #endbtn{font-size:16px;letter-spacing:.12em;padding:13px 10px;white-space:nowrap;width:100%}
+body.portrait #endmenu{font-size:12px;padding:10px;white-space:nowrap;width:100%}

@@ -18,7 +18,7 @@
       pc.ontrack = (e) => {
         const ms = e.streams[0] || new root.MediaStream([e.track]); p.got = true;
         p.el = root.document ? root.document.createElement('audio') : null; if (p.el) { p.el.srcObject = ms; p.el.muted = true; p.el.play && p.el.play().catch(() => {}); } // Chromium only delivers remote WebRTC audio to WebAudio if the stream is also attached to a media element
-        const c = getCtx(); p.src = c.createMediaStreamSource(ms); p.gain = c.createGain(); p.gain.gain.value = p.vol; p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.gain); p.gain.connect(p.an); p.gain.connect(c.destination);
+        const c = getCtx(); p.src = c.createMediaStreamSource(ms); p.gain = c.createGain(); p.gain.gain.value = p.vol; p.an = c.createAnalyser(); p.an.fftSize = 512; p.src.connect(p.gain); p.gain.connect(p.an); if (c.createStereoPanner) { p.pan = c.createStereoPanner(); p.pan.pan.value = p.panV || 0; p.gain.connect(p.pan); p.pan.connect(c.destination); } else p.gain.connect(c.destination);
       };
       return p;
     }
@@ -40,6 +40,7 @@
     V.want = [];
     V.sync = function (ids) { V.want = ids.slice(); for (const id of [...V.peers.keys()]) if (!ids.includes(id)) kill(id); for (const id of ids) if (me < id && (!V.peers.has(id) || V.peers.get(id).state === 'failed' || V.peers.get(id).state === 'closed')) offer(id); };
     V.stop = function () { V.active = false; for (const id of [...V.peers.keys()]) kill(id); if (net) { if (offF) net.off('rtc', offF); if (recF) net.off('reconnected', recF); } offF = recF = null; };
+    V.setPan = (id, v) => { const p = V.peers.get(id); if (p) { p.panV = v; if (p.pan) p.pan.pan.value = v; } }; // -1 = left ear, +1 = right ear
     V.setVolume = (id, v) => { const p = V.peers.get(id); if (p) { p.vol = v; if (p.gain) p.gain.gain.value = v; } };
     /* 0..1 loudness of a remote player right now (for a speaking indicator) */
     V.level = (id) => { const p = V.peers.get(id); if (!p || !p.an) return 0; const b = new Uint8Array(p.an.fftSize); p.an.getByteTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) { const x = (b[i] - 128) / 128; s += x * x; } return Math.sqrt(s / b.length); };

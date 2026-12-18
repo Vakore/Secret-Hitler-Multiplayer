@@ -7,7 +7,7 @@
     const V = { peers: new Map(), active: false, ctx: null }, ICE = opt.ice || [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }].concat(root.SH_ICE || [], { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }); // the TURN relay is a free public one, used only when a direct connection is impossible
     /* output mode: 'wa' = WebAudio (volume + left/right panning + level meter), 'el' = plain audio element (simplest and cleanest on many phones, no panning) */
     const touch = !!(root.matchMedia && root.matchMedia('(pointer:coarse)').matches);
-    V.mode = (() => { try { const s = root.localStorage.getItem('shvmode'); if (s === 'wa' || s === 'el') return s; } catch (e) { /* ignore */ } return touch ? 'el' : 'wa'; })();
+    V.mode = 'wa';
     const early = new Map(); let net = null, stream = null, me = 0, offF = null, recF = null;
     const RTC = () => opt.RTCPeerConnection || root.RTCPeerConnection;
     function getCtx() { if (!V.ctx) { const AC = root.AudioContext || root.webkitAudioContext; V.ctx = new AC(); } if (V.ctx.state === 'suspended') V.ctx.resume().catch(() => {}); return V.ctx; }
@@ -58,6 +58,8 @@
     V.setVolume = (id, v) => { const p = V.peers.get(id); if (p) { p.vol = v; if (p.gain) p.gain.gain.value = v; else if (V.mode === 'el' && p.el) p.el.volume = Math.max(0, Math.min(1, v)); } };
     V.setMode = function (m) { V.mode = m === 'el' ? 'el' : 'wa'; try { root.localStorage.setItem('shvmode', V.mode); } catch (e) { /* ignore */ } if (!V.active) return; for (const id of [...V.peers.keys()]) { if (me < id) offer(id); else net.send({ t: 'rtc', to: id, data: { k: 'reset' } }); } };
     /* 0..1 loudness of a remote player right now (for a speaking indicator) */
+    /* link quality per peer from WebRTC stats: how the audio travels (direct/relay), packet loss and jitter of what we RECEIVE, round trip */
+    V.diag = async function () { const out = []; for (const p of V.peers.values()) { const o = { id: p.id, state: p.state }; try { const st = await p.pc.getStats(); let pair = null; const rep = {}; st.forEach((r) => { if (r.type === 'inbound-rtp' && r.kind === 'audio') { o.recv = r.packetsReceived; o.lost = r.packetsLost; o.jitter = Math.round((r.jitter || 0) * 1000); o.conceal = r.concealedSamples && r.totalSamplesReceived ? Math.round(100 * r.concealedSamples / r.totalSamplesReceived) : 0; } if (r.type === 'candidate-pair' && (r.state === 'succeeded' || r.nominated) && r.nominated) pair = r; rep[r.id] = r; }); if (pair) { const l = rep[pair.localCandidateId], rm = rep[pair.remoteCandidateId]; o.route = (l && l.candidateType === 'relay') || (rm && rm.candidateType === 'relay') ? 'relay' : 'direct'; o.rtt = Math.round((pair.currentRoundTripTime || 0) * 1000); } } catch (e) { /* ignore */ } out.push(o); } return out; };
     V.level = (id) => { const p = V.peers.get(id); if (!p || !p.an) return 0; const b = new Uint8Array(p.an.fftSize); p.an.getByteTimeDomainData(b); let s = 0; for (let i = 0; i < b.length; i++) { const x = (b[i] - 128) / 128; s += x * x; } return Math.sqrt(s / b.length); };
     V.state = (id) => { const p = V.peers.get(id); return p ? p.state : 'none'; };
     /* human-readable voice status for the lobby / HUD */

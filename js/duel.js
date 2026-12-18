@@ -417,12 +417,13 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       say('prompt', P === 0 && G.human ? 'Policy peek &nbsp;·&nbsp; you look at the top three policies' : `${NAME[P]} peeks at the top three policies`);
       const top = G.deck.slice(0, 3), cs = top.map((t, k) => mkPol(t, DECK[0], PB + 0.0012 + CT * (G.deck.length + 1.5 + (2 - k)), DECK[1]));
       await Promise.all(cs.map(async (c, k) => { await wait(k * 0.16); Sound.play('card'); await fly(c, stackW(P, k), 0.65, { yaw: SEAT[P].yaw, tilt: Math.PI / 2, flip: 1, arc: 0.18 }); }));
+      cs.forEach((c, k) => { c.peekIdx = k; });
       await takeStack(P, cs);
-      if (H(P)) { const lab = ['TOP', 'MIDDLE', 'BOTTOM'], sub = ['drawn first', 'drawn second', 'drawn last']; $('peek').innerHTML = '<div class="pk-h">Top 3 of the draw pile, as laid out in your hand (left to right)</div><div class="pk-row">' + top.map((t, k) => ({ t, k })).reverse().map(({ t, k }) => `<div class="pk-c ${t}${k === 0 ? ' first' : ''}"><i>${k + 1}</i><b>${t === 'L' ? 'LIBERAL' : 'FASCIST'}</b><span>${lab[k]}</span><small>${sub[k]}</small></div>`).join('<em>&rarr;</em>') + '</div><div class="pk-f">They go back in this same order</div>'; $('peek').hidden = false; }
+      if (H(P) && (document.body.classList.contains('portrait') || document.body.classList.contains('touchui'))) { const lab = ['TOP', 'MIDDLE', 'BOTTOM'], sub = ['drawn first', 'drawn second', 'drawn last']; $('peek').innerHTML = '<div class="pk-h">Top 3 of the draw pile, as laid out in your hand (left to right)</div><div class="pk-row">' + top.map((t, k) => ({ t, k })).reverse().map(({ t, k }) => `<div class="pk-c ${t}${k === 0 ? ' first' : ''}"><i>${k + 1}</i><b>${t === 'L' ? 'LIBERAL' : 'FASCIST'}</b><span>${lab[k]}</span><small>${sub[k]}</small></div>`).join('<em>&rarr;</em>') + '</div><div class="pk-f">They go back in this same order</div>'; $('peek').hidden = false; }
       if (SY) await decide('pk', P, async () => { await choose(0, cs, 'Click (or Enter) to put them back'); return 1; }, () => 1); else if (H(P)) await choose(0, cs, 'Click (or Enter) to put them back'); else { await choose(P, [], ''); await wait(1); }
       say('prompt', '', false); $('peek').hidden = true;
       await Promise.all([armTo(P, 1, gripAt([STACK[0], 0.2, STACK[2]], 1), 0.55), ...cs.map((c) => Promise.all([tween(c, 'th', Math.PI / 2, 0.55), tween(c, 'fh', 1, 0.55), tween(c, 'fan', 0, 0.55)]))]);
-      cs.forEach(release); armRest(P, 1, 0.6);
+      cs.forEach((c) => { release(c); c.peekIdx = null; }); armRest(P, 1, 0.6);
       await Promise.all(cs.map(async (c, k) => { await wait(k * 0.1); await fly(c, [DECK[0], PB + 0.0012 + CT * (G.deck.length + 1.5 + (2 - k)), DECK[1]], 0.7, { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, arc: 0.2 }); }));
       Sound.play('place'); cs.forEach(dropItem);
     }
@@ -741,6 +742,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       const real = (c.att && c.att.p === 0) || c.reveal;
       r.draw(W.av.cardFront, M4.mul(M_, M4.T(0, 0, -0.0036)), { tex: real ? tex[c.tex] : tex.unk, emis: 0.3 }); r.draw(W.av.cardBack, M4.mul(M_, M4.T(0, 0, 0.0016)), { tex: tex.backP, emis: 0.2 }); r.draw(slab, M4.mul(M_, M4.S(1, 1, 0.006)), { emis: 0.1 });
       if (c.att && H(c.att.p) && G.pick && G.pick.label && G.pick.items.includes(c) && c.hov > 0.03) r.draw(W.av.cardFront, M4.mul(M_, M4.T(0, 0, -0.0046)), { tex: G.pick.label === 'DISCARD' ? tex.ovD : tex.ovP, tint: [1, 1, 1, Math.min(1, c.hov) * (0.45 + 0.4 * Math.sin(time * 7))], emis: 1, noDepthWrite: true });
+      if (c.peekIdx != null && G.pick && G.pick.items.includes(c) && c.hov > 0.03) r.draw(W.av.cardFront, M4.mul(M_, M4.T(0, 0, -0.0046)), { tint: [1, 1, 1, Math.min(1, c.hov) * (0.35 + 0.35 * Math.sin(time * 7))], emis: 1, noDepthWrite: true });
       c.scr = G.pick && G.pick.items.includes(c) ? bbox(M_, w, h, 8) : null;
     }
     const stack = (arr, base) => { const cnt = arr.length; if (cnt <= 0) return; const th = cnt * CT; r.draw(pileMesh, M4.mul(M4.T(base[0], PB, base[1]), M4.S(0.1, th, 0.15)), { emis: 0.1 }); r.draw(W.card, M4.mul(M4.T(base[0], PB + th + 0.0006, base[1]), M4.S(0.1, 1, 0.15)), { tex: tex.backP, emis: 0.2 }); };
@@ -816,6 +818,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
         if (IN.tapPile && time < IN.tapPile.until && !hp) { hp = { b: boxes[IN.tapPile.i][0], txt: `${boxes[IN.tapPile.i][1]}: ${boxes[IN.tapPile.i][2]}` }; IN.pileHover = IN.tapPile.i; }
         IN.boxes = boxes;
         const hs = G.hoverSeat, tip = $('tip');
+        const pkh = G.pick && G.hover && G.hover.peekIdx != null && G.pick.items.includes(G.hover) ? G.hover.peekIdx : -1;
+        if (pkh >= 0 && !(hs > 0)) { hp = { b: null, txt: ['1 · TOP of the draw pile (drawn first)', '2 · MIDDLE (drawn second)', '3 · BOTTOM (drawn last)'][pkh] }; }
         if (hs > 0 || hp) { const txt = hs > 0 ? NAME[hs] + allyLabel(hs) + (hs === G.pres ? ' · President' : hs === G.chan && G.nominated ? ' · Chancellor' : '') + (G.pick && G.pick.items.some((x) => x.kind === 'seat') && G.pres === 0 && !eligible(hs) && hs !== 0 && G.alive[hs] ? ' · term-limited' : '') : hp.txt; if (tip.textContent !== txt) tip.textContent = txt; tip.hidden = false; const b = hs > 0 ? seatBox[hs] : hp.b; const tx = IN.last === 'mouse' ? M.px + 16 : b ? (b.x0 + b.x1) / 2 : w / 2, ty = IN.last === 'mouse' ? M.py + 20 : b ? b.y0 - 26 : h / 2; tip.style.transform = `translate(${Math.round(tx)}px,${Math.round(ty)}px)`; } else tip.hidden = true; }
       if (!$('dbg').hidden) { fps += (1 / Math.max(dt, 1e-3) - fps) * 0.1; $('dbg').textContent = `fps ${fps.toFixed(0)}  ${canvas.width}x${canvas.height}\nplayers ${N}  round ${G.round}\npres ${NAME[G.pres]} chan ${NAME[G.chan]}\nL ${G.lib} F ${G.fas} tracker ${G.tracker}\ndeck ${G.deck.length} discard ${G.discard.length}\npick ${!!G.pick} hover ${G.hover && (G.hover.name || G.hover.type)}\nM held ${mHeld}  tweens ${tws.length}`; }
     }

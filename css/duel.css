@@ -182,3 +182,4 @@ body.portrait #end.on{top:auto!important;bottom:calc(var(--ph, 300px) + 14px);fl
 body.portrait #endbtn{font-size:16px;letter-spacing:.12em;padding:13px 10px;white-space:nowrap;width:100%}
 body.portrait #endmenu{font-size:12px;padding:10px;white-space:nowrap;width:100%}
 #vdiag{font-size:10px;color:#b8a77c;max-width:60vw;opacity:.9}
+#lobMic{font:inherit;font-size:12px;letter-spacing:.1em;padding:6px 12px;margin:6px 0;border-radius:3px;background:rgba(15,10,6,.75);border:1px solid #5a4a2a;color:#8a7a5c;cursor:pointer}#lobMic.on{color:#7fe08a;border-color:#7fe08a}#lobMic.off{color:#e8603a;border-color:#e8603a}

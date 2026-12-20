@@ -67,7 +67,7 @@
 <button class="go" data-act="create">Create lobby</button><div class="note"></div><button data-back>Back</button></section>
 <section data-s="lobby" hidden><h2 id="lobTitle">Lobby</h2><div class="row"><label>Code</label><b id="lobCode" class="bigcode"></b></div><small id="lobInfo"></small>
 <div id="lobPlayers"></div><div id="lobLog"></div><div class="row code"><input id="lobIn" maxlength="200" placeholder="Say something..." autocomplete="off"></div>
-<button class="go" id="lobStart" data-act="lobStart" hidden>Start game</button><small id="lobVoice"></small><small id="lobWait">Waiting for the host to start.</small>
+<button class="go" id="lobStart" data-act="lobStart" hidden>Start game</button><button id="lobMic" type="button" class="none" title="Mute or unmute your microphone">NO MIC</button><small id="lobVoice"></small><small id="lobWait">Waiting for the host to start.</small>
 <small>Empty seats are filled with bots. Everyone sees the same game; players who leave are replaced by a bot.</small><div class="note"></div><button data-act="lobLeave">Leave lobby</button></section>
 <section data-s="settings" hidden><h2>Settings</h2>
 <div class="row"><label>Volume</label><input type="range" id="setVol" min="0" max="1" step="0.05"><output></output></div>
@@ -101,6 +101,6 @@
 <script src="js/voice.js"></script>
 <script src="js/outfits.js"></script>
 <script src="js/duel.js"></script>
-<div id="ver">v1.4.13 · 2026-12-18</div>
+<div id="ver">v1.4.14 · 2026-12-18</div>
 </body>
 </html>

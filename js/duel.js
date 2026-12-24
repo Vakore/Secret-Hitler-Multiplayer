@@ -368,6 +368,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await Promise.all(hand.map(async (c, k) => { await wait(k * 0.16); Sound.play('card'); await fly(c, stackW(P, k), 0.65, { yaw: SEAT[P].yaw, tilt: Math.PI / 2, flip: 1, arc: 0.18 }); }));
       await takeStack(P, hand); say('prompt', '', false);
       // president discards one
+      const drawn = hand.map((c) => c.type);
       let dis;
       dis = await pickPol(P, hand, 'President: click a policy to DISCARD &nbsp;·&nbsp; the other two go to the Chancellor', true);
       const rest2 = hand.filter((c) => c !== dis);
@@ -404,7 +405,18 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await tossFrom(Q, enact, fan2, boardSlot(enact.type, idx), { yaw: Math.PI, tilt: Math.PI / 2, flip: 0, arc: 0.35 });
       G.bh.push({ k: 'enact', pres: toG(P), chan: toG(Q), type: enact.type, hc: rest2.map((c) => c.type), votes: G.lastVotes }); dropItem(enact); if (enact.type === 'L') G.lib++; else G.fas++; await enactType(enact.type); if (await checkWin()) return;
       say('result', `${enact.type === 'L' ? 'Liberal' : 'Fascist'} policy enacted`); $('result').className = 'on ' + (enact.type === 'L' ? 'good' : 'bad'); await wait(1.2); $('result').className = '';
+      await claimsPhase(P, Q, drawn, rest2.map((c) => c.type), enact.type);
       if (enact.type === 'F' && POW[G.fas - 1]) await power(POW[G.fas - 1]);
+    }
+    /* ---------- table talk: bots say what they saw (Fascists may lie, and the stories can clash) ---------- */
+    const fmtC = (str) => str.split('').map((c) => `<b style="color:${c === 'L' ? '#6bf' : '#f66'}">${c}</b>`).join('');
+    const talk = async (html, sec) => { say('prompt', html, true); G.history.push(html.replace(/<[^>]+>/g, '')); $('history').innerHTML = G.history.slice(-8).join('<br>'); await wait(sec); };
+    async function claimsPhase(P, Q, drawn, passed, type) {
+      const gP = toG(P), gQ = toG(Q), S = bsnap(), ev = { k: 'claim', pres: gP, chan: gQ, pr: null, cr: null, enacted: type };
+      if (isBotG(gP)) { const c = Brain.claimPres(S, gP, drawn, passed, gQ, brf('cp', P)); ev.pr = c.passed; await talk(`${NAME[P]}: &ldquo;I drew ${fmtC(c.drawn)} and passed ${fmtC(c.passed)}.&rdquo;`, 2.4); }
+      if (isBotG(gQ)) { const c = Brain.claimChan(S, gQ, passed, type, gP, brf('cc', Q)); ev.cr = c.recv; await talk(`${NAME[Q]}: &ldquo;I was handed ${fmtC(c.recv)} and enacted a ${type === 'L' ? 'Liberal' : 'Fascist'} policy.&rdquo;`, 2.4); }
+      if (ev.pr && ev.cr && ev.pr !== ev.cr) { Sound.play('failed'); await talk(`&#9888; ${NAME[P]} and ${NAME[Q]} tell different stories - one of them is lying`, 2.2); }
+      G.bh.push(ev); say('prompt', '', false);
     }
     /* ---------- presidential powers ---------- */
     const POW = N <= 6 ? [0, 0, 'peek', 'kill', 'kill'] : N <= 8 ? [0, 'invest', 'special', 'kill', 'kill'] : ['invest', 'invest', 'special', 'kill', 'kill'];
@@ -435,10 +447,16 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       Sound.play('place'); cs.forEach(dropItem);
     }
     async function investPower(P) {
-      const t = await pickTarget(P, 'Investigate loyalty &nbsp;·&nbsp; click a player', (i) => !G.inv.has(i), 'inv'); G.inv.add(t); { const gP = toG(P), gt = toG(t); G.bh.push({ k: 'inv', pres: gP, target: gt, real: G.roles[t] === 'L' ? 'L' : 'F', claim: isBotG(gP) ? Brain.claimInv(bsnap(), gP, gt, brf('claim', P)) : null }); } G.focus = t; say('prompt', `${NAME[P]} investigates ${NAME[t]}`);
+      const t = await pickTarget(P, 'Investigate loyalty &nbsp;·&nbsp; click a player', (i) => !G.inv.has(i), 'inv'); G.inv.add(t); { const gP = toG(P), gt = toG(t); G.bh.push({ k: 'inv', pres: gP, target: gt, real: G.roles[t] === 'L' ? 'L' : 'F', claim: isBotG(gP) ? Brain.claimInv(bsnap(), gP, gt, brf('claim', P)) : null }); G.lastInv = G.bh[G.bh.length - 1]; } G.focus = t; say('prompt', `${NAME[P]} investigates ${NAME[t]}`);
       await wait(0.8); const party = G.roles[t] === 'L' ? 'L' : 'F';
       if (H(P)) { Sound.play('reveal'); showCard(imgOf('p' + party), `${NAME[t]} is ${party === 'L' ? 'LIBERAL' : 'FASCIST'}`, 3800); await wait(4); } else await wait(1.4);
       say('prompt', '', false);
+      const iv = G.lastInv; // the President announces the result (bots only; a Fascist may lie)
+      if (iv && iv.claim) {
+        await talk(`${NAME[P]}: &ldquo;${NAME[t]} is ${iv.claim === 'L' ? 'a <b style="color:#6bf">Liberal</b>' : 'a <b style="color:#f66">Fascist</b>'}.&rdquo;`, 2.3);
+        if (iv.claim === 'F' && isBotG(iv.target)) await talk(`${NAME[t]}: &ldquo;That is not true - I am a Liberal!&rdquo;`, 2.3);
+        say('prompt', '', false);
+      }
     }
     async function specialPower(P) {
       const t = await pickTarget(P, 'Special election &nbsp;·&nbsp; click the next President', null, 'special'); G.special = t; G.focus = t; say('prompt', `${NAME[t]} will be the next President`); await wait(1.4); say('prompt', '', false);

@@ -48,7 +48,13 @@
         } else if (e.k === 'inv') {
           invd.add(e.target);
           if (e.pres === me && priv) lo[e.target] = e.real === 'F' ? 6 : -6;
-          else if (e.claim) { const w = 1 - sg(lo[e.pres]); lo[e.target] += e.claim === 'F' ? 2.2 * w : -1.4 * w; }
+          else if (priv && e.target === me && S.roles[me] === 'L' && e.claim === 'F') lo[e.pres] = 6; // they called ME a Fascist, so they lie
+          else if (e.claim) { const w = 1 - sg(lo[e.pres]); lo[e.target] += e.claim === 'F' ? 2.2 * w : -1.4 * w; if (e.claim === 'F') lo[e.pres] += 0.9 * (1 - sg(lo[e.target])); }
+        } else if (e.k === 'claim') { // what the President and Chancellor said about the cards: if the stories differ, one of them lies
+          if (e.pr == null || e.cr == null || e.pr === e.cr) continue;
+          if (priv && e.pres === me && S.roles[me] === 'L') lo[e.chan] = 6; // I know what I passed
+          else if (priv && e.chan === me && S.roles[me] === 'L') lo[e.pres] = 6; // I know what I received
+          else { const a = sg(lo[e.pres]), b = sg(lo[e.chan]), t = a + b || 1; lo[e.pres] += (1.9 * a) / t + 0.2; lo[e.chan] += (1.9 * b) / t + 0.2; }
         }
       }
       return { lo, cleared, invd };
@@ -160,7 +166,20 @@
     return rf() < 0.8 ? 'F' : 'L';
   }
 
-  const Brain = { beliefs, vote, nominate, discard, enact, vetoAgree, target, claimInv, known, nFas };
+  /* what the President says about the cards. drawn/passed are arrays of 'L'/'F'. Fascists lie to hide a Liberal policy they threw away */
+  const str = (a) => a.slice().sort().join('');
+  function claimPres(S, me, drawn, passed, chan, rf) {
+    let d = str(drawn); const p = str(passed);
+    if (S.roles[me] !== 'L' && !passed.includes('L') && drawn.includes('L') && rf() < 0.85) d = 'FFF';
+    return { drawn: d, passed: p };
+  }
+  /* what the Chancellor says they were handed. A Fascist who buried a Liberal policy blames the President (who then seems to lie) */
+  function claimChan(S, me, recv, enacted, pres, rf) {
+    let r = str(recv);
+    if (S.roles[me] !== 'L' && recv.includes('L') && enacted === 'F' && !isTeam(S, me, pres) && rf() < 0.7) r = 'FF';
+    return { recv: r };
+  }
+  const Brain = { claimPres, claimChan, beliefs, vote, nominate, discard, enact, vetoAgree, target, claimInv, known, nFas };
   root.Brain = Brain;
   if (typeof module !== 'undefined') module.exports = Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

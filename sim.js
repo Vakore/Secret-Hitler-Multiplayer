@@ -33,7 +33,7 @@ function game(N){
       if(S.fas>=3&&roles[C]==='H')return{w:'F',why:'hitler',S};
       S.tracker=0;
       const hand=draw(3);const di=smart?Brain.discard(S,P,hand,C,rnd):hand.indexOf(roles[P]==='L'?'F':'L')>=0&&rnd()<.9?hand.indexOf(roles[P]==='L'?'F':'L'):0;
-      const dd=hand.splice(di,1)[0];disc.push(dd);
+      const drawn=hand.slice();const dd=hand.splice(di,1)[0];disc.push(dd);
       const hc=hand.slice();
       let ei=smart?Brain.enact(S,C,hand,P,S.fas>=5&&!vetoUsed,rnd):(hand.indexOf(roles[C]==='L'?'L':'F')>=0&&rnd()<.9?hand.indexOf(roles[C]==='L'?'L':'F'):0);
       let veto=false;
@@ -41,6 +41,7 @@ function game(N){
       if(!veto){
         const t=hand[ei];disc.push(hand[1-ei]);enactPol(t);
         S.hist.push({k:'enact',pres:P,chan:C,type:t,hp:null,hc,votes});
+        if(smart){const cp=Brain.claimPres(S,P,drawn,hc,C,rnd),cc=Brain.claimChan(S,C,hc,t,P,rnd);S.hist.push({k:'claim',pres:P,chan:C,pr:cp.passed,cr:cc.recv});}
         S.lastPres=P;S.lastChan=C;
         if(w=win())return{w,why:'policies',S};
         if(t==='F'&&POW[S.fas-1]){

@@ -266,11 +266,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
 
     // bot policy choice: returns an index into list, or -1 = propose a veto. Bots know their party and play it.
     const botPol = (p, list, discardSel, canVeto, kd) => {
-      const role = G.roles[p] === 'L' ? 'L' : 'F', want = role === 'L' ? 'L' : 'F', r = rk(kd, G.round, toG(p));
-      if (canVeto && list.every((c) => c.type !== want) && r < 0.85) return -1;
-      const good = list.map((c, i) => [c, i]).filter(([c]) => c.type === want), bad = list.map((c, i) => [c, i]).filter(([c]) => c.type !== want);
-      if (discardSel) { const pool = bad.length && r < 0.9 ? bad : list.map((c, i) => [c, i]); return pool[Math.floor(rk(kd, 'x', G.round, toG(p)) * pool.length)][1]; } // discard the card you dislike
-      const pool = good.length && r < 0.9 ? good : list.map((c, i) => [c, i]); const pick = pool[Math.floor(rk(kd, 'x', G.round, toG(p)) * pool.length)][1]; return pick; // play the card you like
+      const S = bsnap(), types = list.map((c) => c.type), rf = brf(kd, p);
+      return discardSel ? Brain.discard(S, toG(p), types, toG(G.chan), rf) : Brain.enact(S, toG(p), types, toG(G.pres), canVeto, rf);
     };
     /* ---------- vote ---------- */
     async function pickUp(p) {
@@ -286,10 +283,10 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     async function revealCard(p, c) { await armTo(p, c.sd, gripAt(c.pos, 1), 0.35); c.att = true; Sound.play('reveal'); await Promise.all([armTo(p, c.sd, gripAt(HELD(c.sd), 0), 0.75), tween(c, 'lay', 0, 0.75)]); }
     async function collectBoth(p) { await Promise.all([cards[p].ja, cards[p].nein].map(async (c) => { if (!c.att) { await armTo(p, c.sd, gripAt(c.pos, 1), 0.3); c.att = true; } await Promise.all([armRest(p, c.sd, 0.6), tween(c, 'flip', 0, 0.6), tween(c, 'lay', 1, 0.6)]); c.rel = true; })); Sound.play('card'); }
     const voteOf = async (p) => {
-      if (SY) return decide('vote', p, async () => (await choose(0, [cards[0].ja, cards[0].nein], 'Click a card &nbsp;·&nbsp; JA or NEIN', { j: cards[0].ja, y: cards[0].ja, n: cards[0].nein })).name, () => (rk('vote', G.round, toG(p)) < 0.8 ? 'ja' : 'nein'));
+      if (SY) return decide('vote', p, async () => (await choose(0, [cards[0].ja, cards[0].nein], 'Click a card &nbsp;·&nbsp; JA or NEIN', { j: cards[0].ja, y: cards[0].ja, n: cards[0].nein })).name, () => (Brain.vote(bsnap(), toG(p), toG(G.pres), toG(G.chan), brf('vote', p)) ? 'ja' : 'nein'));
       let name;
       if (H(p)) { const it = await choose(0, [cards[0].ja, cards[0].nein], 'Click a card &nbsp;·&nbsp; JA or NEIN', { j: cards[0].ja, y: cards[0].ja, n: cards[0].nein }); name = it.name; }
-      else { await choose(p, [], ''); const yes = mHeld ? 0.2 : 0.8; name = Math.random() < yes ? 'ja' : 'nein'; }
+      else { await choose(p, [], ''); name = (mHeld ? Math.random() < 0.2 : Brain.vote(bsnap(), toG(p), toG(G.pres), toG(G.chan), brf('vote', p))) ? 'ja' : 'nein'; }
       return name;
     };
 
@@ -312,13 +309,18 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     async function swapRoles(nP) { const old = G.pres; Sound.play('card'); await toss(pl.pres, old, nP, 0.1, 0.05); Sound.play('place'); G.pres = nP; }
     const seatItems = Array.from({ length: N }, (_, i) => ({ kind: 'seat', i, scr: null }));
     // term limits: the last elected Chancellor can't be nominated; the last elected President can't either unless only five players are alive
+    /* ---------- bot brain glue: a snapshot in GLOBAL seat numbers so every client computes the same bot decisions ---------- */
+    G.bh = []; G.lastVotes = null;
+    const isBotG = (g) => (SY ? g >= SY.K : toL(g) !== 0);
+    const bsnap = () => { const gl = (l) => (l < 0 ? -1 : toG(l)), ord = Array.from({ length: N }, (_, g) => toL(g)); return { N, alive: ord.map((l) => G.alive[l]), roles: ord.map((l) => G.roles[l]), lib: G.lib, fas: G.fas, tracker: G.tracker, pres: gl(G.pres), chan: gl(G.chan), lastPres: gl(G.lastPres), lastChan: gl(G.lastChan), hist: G.bh }; };
+    const brf = (kd, p) => { let n = 0; return () => (SY ? rk(kd, G.round, toG(p), n++) : Math.random()); };
     const eligible = (i) => G.alive[i] && i !== G.pres && i !== G.lastChan && !(i === G.lastPres && aliveList().length > 5);
     async function nominate() {
       const P = G.pres, cand = aliveList().filter((i) => i !== P && eligible(i)); if (cand.length === 1) return cand[0];
       G.focus = P; let pick;
-      if (SY) { const sc = cand.slice().sort((a, b) => toG(a) - toG(b)); pick = toL(await decide('nom', P, async () => toG((await choose(0, cand.map((i) => seatItems[i]), 'You are President &nbsp;·&nbsp; click a player to nominate as Chancellor')).i), () => toG(sc[Math.floor(rk('nom', G.round, toG(P)) * sc.length)]))); return pick; }
+      if (SY) { const sc = cand.slice().sort((a, b) => toG(a) - toG(b)); pick = toL(await decide('nom', P, async () => toG((await choose(0, cand.map((i) => seatItems[i]), 'You are President &nbsp;·&nbsp; click a player to nominate as Chancellor')).i), () => Brain.nominate(bsnap(), toG(P), sc.map(toG), brf('nom', P)))); return pick; }
       if (H(P)) { const it = await choose(0, cand.map((i) => seatItems[i]), 'You are President &nbsp;·&nbsp; click a player to nominate as Chancellor'); pick = it.i; }
-      else { await choose(P, [], ''); pick = cand.includes(0) && Math.random() < 0.85 ? 0 : cand[Math.floor(Math.random() * cand.length)]; }
+      else { await choose(P, [], ''); pick = toL(Brain.nominate(bsnap(), toG(P), cand.map(toG), brf('nom', P))); }
       return pick;
     }
 
@@ -384,11 +386,11 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       let enact = await pickPol(Q, rest2, 'Chancellor: click a policy to ENACT' + (G.fas >= 5 && !G.vetoUsed ? ' &nbsp;·&nbsp; or propose a VETO (X)' : ''), false, G.fas >= 5, 'pole');
       if (enact === VETO) { // veto power (unlocked by the fifth Fascist policy): the President must agree
         G.vetoUsed = true; G.focus = Q; say('prompt', `${NAME[Q]} proposes a VETO`, true); Sound.play('reveal'); await wait(1.2);
-        const agree = (await decide('vres', P, async () => ((await askYN(`${NAME[Q]} proposes a veto. Agree and discard both policies?`, 'Agree', 'Refuse')) ? 1 : 0), () => { const both = rest2.every((c) => c.type === (G.roles[P] === 'L' ? 'F' : 'L')); return rk('vres', G.round, toG(P)) < (both ? 0.9 : 0.1) ? 1 : 0; }, true)) === 1;
+        const agree = (await decide('vres', P, async () => ((await askYN(`${NAME[Q]} proposes a veto. Agree and discard both policies?`, 'Agree', 'Refuse')) ? 1 : 0), () => (Brain.vetoAgree(bsnap(), toG(P), rest2.map((c) => c.type), brf('vres', P)) ? 1 : 0), true)) === 1;
         if (agree) {
           say('prompt', 'Veto agreed - both policies are discarded', true); const fan3 = rest2.slice();
           for (const c of rest2.slice()) { await tossFrom(Q, c, fan3, pileTop(G.discard, DISC), { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, down: true }); G.discard.push(c.type); dropItem(c); }
-          say('prompt', '', false); G.tracker++; setTitle();
+          G.bh.push({ k: 'enact', pres: toG(P), chan: toG(Q), type: null, veto: true }); say('prompt', '', false); G.tracker++; setTitle();
           say('result', `Veto<small>both policies discarded &nbsp;·&nbsp; election tracker ${Math.min(G.tracker, 3)}/3</small>`); $('result').className = 'on bad'; await wait(1.6); $('result').className = '';
           return; // an elected government has already reset the tracker to 0, so a veto only ever takes it to 1
         }
@@ -400,7 +402,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await tossFrom(Q, other, fan2, pileTop(G.discard, DISC), { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, down: true }); G.discard.push(other.type); dropItem(other);
       const idx = enact.type === 'L' ? G.lib : G.fas; G.focus = P;
       await tossFrom(Q, enact, fan2, boardSlot(enact.type, idx), { yaw: Math.PI, tilt: Math.PI / 2, flip: 0, arc: 0.35 });
-      dropItem(enact); if (enact.type === 'L') G.lib++; else G.fas++; await enactType(enact.type); if (await checkWin()) return;
+      G.bh.push({ k: 'enact', pres: toG(P), chan: toG(Q), type: enact.type, hc: rest2.map((c) => c.type), votes: G.lastVotes }); dropItem(enact); if (enact.type === 'L') G.lib++; else G.fas++; await enactType(enact.type); if (await checkWin()) return;
       say('result', `${enact.type === 'L' ? 'Liberal' : 'Fascist'} policy enacted`); $('result').className = 'on ' + (enact.type === 'L' ? 'good' : 'bad'); await wait(1.2); $('result').className = '';
       if (enact.type === 'F' && POW[G.fas - 1]) await power(POW[G.fas - 1]);
     }
@@ -410,12 +412,12 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const allyLabel = (i) => { if (i === 0 || !knowsAllies()) return ''; const x = G.roles[i]; return x === 'H' ? ' (Hitler)' : x === 'F' ? ' (Fascist)' : ''; };
     const roleHtml = () => { const ro = G.roles[0], fs = G.roles.map((x, i) => [x, i]).filter(([x, i]) => i !== 0 && (x === 'F' || x === 'H')); return `You are <b>${roleName[ro]}</b>` + (knowsAllies() && fs.length ? `<br>${ro === 'F' ? 'Allies' : 'Fascists'}: ${fs.map(([x, i]) => NAME[i] + (x === 'H' ? ' (Hitler)' : '')).join(', ')}` : ''); };
     const showCard = (src, txt, ms) => { $('roleimg').src = src; $('roletxt').innerHTML = txt; G.cardUntil = time + ms / 1000; G.roleShown = null; };
-    async function pickTarget(P, text, only) {
+    async function pickTarget(P, text, only, kind) {
       const cand = aliveList().filter((i) => i !== P && (!only || only(i))); if (cand.length === 1 && !H(P)) return cand[0];
       G.focus = P;
-      if (SY) { const sc = cand.slice().sort((a, b) => toG(a) - toG(b)); return toL(await decide('tgt', P, async () => toG((await choose(0, cand.map((i) => seatItems[i]), text)).i), () => toG(sc[Math.floor(rk('tgt', G.round, toG(P)) * sc.length)]))); }
+      if (SY) { const sc = cand.slice().sort((a, b) => toG(a) - toG(b)); return toL(await decide('tgt', P, async () => toG((await choose(0, cand.map((i) => seatItems[i]), text)).i), () => Brain.target(bsnap(), toG(P), kind, sc.map(toG), brf('tgt', P)))); }
       if (H(P)) { const it = await choose(0, cand.map((i) => seatItems[i]), text); return it.i; }
-      await choose(P, [], ''); return cand[Math.floor(Math.random() * cand.length)];
+      await choose(P, [], ''); return toL(Brain.target(bsnap(), toG(P), kind, cand.map(toG), brf('tgt', P)));
     }
     async function peekPower(P) {
       if (G.deck.length < 3) { G.deck = gshuffle(G.deck.concat(G.discard)); G.discard = []; Sound.play('shuffle'); }
@@ -433,17 +435,17 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       Sound.play('place'); cs.forEach(dropItem);
     }
     async function investPower(P) {
-      const t = await pickTarget(P, 'Investigate loyalty &nbsp;·&nbsp; click a player', (i) => !G.inv.has(i)); G.inv.add(t); G.focus = t; say('prompt', `${NAME[P]} investigates ${NAME[t]}`);
+      const t = await pickTarget(P, 'Investigate loyalty &nbsp;·&nbsp; click a player', (i) => !G.inv.has(i), 'inv'); G.inv.add(t); { const gP = toG(P), gt = toG(t); G.bh.push({ k: 'inv', pres: gP, target: gt, real: G.roles[t] === 'L' ? 'L' : 'F', claim: isBotG(gP) ? Brain.claimInv(bsnap(), gP, gt, brf('claim', P)) : null }); } G.focus = t; say('prompt', `${NAME[P]} investigates ${NAME[t]}`);
       await wait(0.8); const party = G.roles[t] === 'L' ? 'L' : 'F';
       if (H(P)) { Sound.play('reveal'); showCard(imgOf('p' + party), `${NAME[t]} is ${party === 'L' ? 'LIBERAL' : 'FASCIST'}`, 3800); await wait(4); } else await wait(1.4);
       say('prompt', '', false);
     }
     async function specialPower(P) {
-      const t = await pickTarget(P, 'Special election &nbsp;·&nbsp; click the next President'); G.special = t; G.focus = t; say('prompt', `${NAME[t]} will be the next President`); await wait(1.4); say('prompt', '', false);
+      const t = await pickTarget(P, 'Special election &nbsp;·&nbsp; click the next President', null, 'special'); G.special = t; G.focus = t; say('prompt', `${NAME[t]} will be the next President`); await wait(1.4); say('prompt', '', false);
     }
     const gunTarget = () => gun.aim || (gun.p === 0 && G.hoverSeat > 0 ? [SEAT[G.hoverSeat].x, 1.02, SEAT[G.hoverSeat].z] : gun.p === 0 && G.camAim) || toWorld(gun.p, [0.1, 0.5, 1]);
     const kill = async (t) => {
-      G.alive[t] = false; Sound.play('shot'); const b = bots[t]; gun.live = false;
+      G.alive[t] = false; G.bh.push({ k: 'kill', target: toG(t) }); Sound.play('shot'); const b = bots[t]; gun.live = false;
       for (const sd of [1, -1]) tween(arms[t][sd], 'a', pose(sd, [sd * 0.5, 0.6, -0.08]), 0.1, easeO);
       tween(b, 'kick', 1.15, 0.09, easeO); if (t === 0 && G.human) { tween(cam, 'kp', 0.6, 0.09, easeO); tween(cam, 'jaw', 0.25, 0.09, easeO); }
       await wait(0.2); tween(b, 'kick', 0.7, 0.45, easeO); await wait(0.5);
@@ -455,7 +457,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       say('prompt', P === 0 && G.human ? 'Execution &nbsp;·&nbsp; you take the gun' : `${NAME[P]} takes the gun`);
       await armTo(P, 1, gripAt([0.18, 0.2, 0.42], 1), 0.5); gun.p = P; gun.s = 0; gun.aim = null; tween(gun, 's', 1, 0.3); Sound.play('place');
       await armTo(P, 1, [0.12, 0.42, 0.34], 0.55); gun.live = true;
-      const t = await pickTarget(P, 'Execution &nbsp;·&nbsp; click the player to shoot'); G.focus = t; say('prompt', `${NAME[P]} aims at ${NAME[t]}`);
+      const t = await pickTarget(P, 'Execution &nbsp;·&nbsp; click the player to shoot', null, 'kill'); G.focus = t; say('prompt', `${NAME[P]} aims at ${NAME[t]}`);
       const dl = toLocal(P, SEAT[t].x, TH, SEAT[t].z), d = Math.hypot(dl[0] - SH(1)[0], dl[2]) || 1, ux = (dl[0] - SH(1)[0]) / d, uz = dl[2] / d;
       gun.aim = [SEAT[t].x, 1.02, SEAT[t].z];
       await wait(0.9);
@@ -471,7 +473,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       say('result', 'Chaos<small>three failed elections: the top policy is enacted</small>'); $('result').className = 'on bad';
       const type = G.deck.shift(), c = mkPol(type, DECK[0], PB + CT * (G.deck.length + 1.5), DECK[1]); c.reveal = true; await wait(0.6);
       const idx = type === 'L' ? G.lib : G.fas; await fly(c, boardSlot(type, idx), 0.9, { yaw: Math.PI, tilt: Math.PI / 2, flip: 0, arc: 0.35 });
-      dropItem(c); if (type === 'L') G.lib++; else G.fas++; G.tracker = 0; G.lastPres = G.lastChan = -1; await enactType(type); $('result').className = ''; await checkWin();
+      dropItem(c); G.bh.push({ k: 'chaos', type }); if (type === 'L') G.lib++; else G.fas++; G.tracker = 0; G.lastPres = G.lastChan = -1; await enactType(type); $('result').className = ''; await checkWin();
     }
 
     /* ---------- round ---------- */
@@ -498,6 +500,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await Promise.all(V.map((p) => putDownBoth(p)));
       await wait(0.5); tween(cam, 'base', G.alive[0] ? -0.45 : -1.0, 0.6);
       const ja = V.filter((p) => choices[p] === 'ja').length, nein = V.length - ja, ok = ja > nein; if (!ok) G.tracker++;
+      G.lastVotes = Array.from({ length: N }, (_, g) => (choices[toL(g)] === undefined ? -1 : choices[toL(g)] === 'ja' ? 1 : 0)); G.bh.push({ k: 'gov', pres: toG(G.pres), chan: toG(G.chan), votes: G.lastVotes, ok });
       V.forEach((p) => { bots[p].react = 0; bots[p].nod = choices[p] === 'ja'; bots[p].shake = choices[p] === 'nein'; });
       await Promise.all(V.map((p) => revealCard(p, cards[p][choices[p]])));
       Sound.play(ok ? 'passed' : 'failed');

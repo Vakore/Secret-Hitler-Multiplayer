@@ -1,0 +1,166 @@
+/* Bot brain for Secret Hitler: coherent voting, nominations, policy play and power use.
+   Pure functions of a game snapshot S plus a random source rf() in [0,1). Nothing is stored between calls, so every client that runs the
+   same game with the same seeded rf() makes the same decision.  A bot only reads what a player in its seat could know:
+   its own role, the allies its role reveals, public events, and the cards it held itself.
+
+   S = { N, alive[], roles[] ('L'|'F'|'H'), lib, fas, tracker, pres, chan, lastPres, lastChan, hist[] }
+   hist events (all appended by the game in order):
+     {k:'gov',   pres, chan, votes:[0|1|-1 per seat], ok, fas}                  every election
+     {k:'enact', pres, chan, type, hp:[3 types drawn], hc:[2 types handed], votes, veto}   a policy enacted by a government
+     {k:'chaos', type}                                                              top card enacted after 3 failed elections
+     {k:'inv',   pres, target, claim, real}                                         investigation (claim is public, real is only the president's)
+     {k:'kill',  pres, target}                                                      execution                                                    */
+(function (root) {
+  'use strict';
+  const lg = (p) => Math.log(p / (1 - p)), sg = (x) => 1 / (1 + Math.exp(-x)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  const nFas = (N) => Math.floor((N - 3) / 2) + 1; // Fascists including Hitler
+  const party = (r) => (r === 'L' ? 'L' : 'F');
+  const C3 = (n) => (n < 3 ? 0 : (n * (n - 1) * (n - 2)) / 6), C2 = (n) => (n < 2 ? 0 : (n * (n - 1)) / 2);
+
+  /* what the bot in seat `me` knows for certain about seat i: 'L' | 'F' | 'H' | null */
+  function known(S, me, i) {
+    if (i === me) return S.roles[me];
+    const r = S.roles[me];
+    if (r === 'F') return S.roles[i];
+    if (r === 'H' && S.N <= 6) return S.roles[i] === 'F' ? 'F' : 'L';
+    return null;
+  }
+
+  /* Beliefs: s[i] = chance seat i is a Fascist (from my seat), pub[i] = what the table at large would believe (public evidence only),
+     hit[i] = chance i is Hitler, cleared = elected Chancellor after the third Fascist policy (so surely not Hitler). */
+  function beliefs(S, me) {
+    const N = S.N, nf = nFas(N), prior = lg(clamp(nf / N, 0.05, 0.9));
+    const run = (priv) => {
+      const lo = Array(N).fill(prior); let fasNow = 0; const cleared = new Set(), invd = new Set();
+      for (const e of S.hist) {
+        if (e.k === 'gov') { if (e.ok && fasNow >= 3) cleared.add(e.chan); }
+        else if (e.k === 'chaos') { if (e.type === 'F') fasNow++; }
+        else if (e.k === 'enact') {
+          if (!e.type) continue; // a vetoed government: nothing was enacted
+          if (e.type === 'F') { lo[e.chan] += 0.8; lo[e.pres] += 0.45; fasNow++; } else { lo[e.chan] -= 1.1; lo[e.pres] -= 0.7; }
+          if (e.votes) for (let i = 0; i < N; i++) { const v = e.votes[i]; if (v < 0 || i === e.pres || i === e.chan) continue; if (e.type === 'F') lo[i] += v ? 0.14 : -0.08; else lo[i] += v ? -0.1 : 0.16; }
+          if (priv && !e.veto) {
+            if (e.pres === me && e.hc && e.hc.includes('L') && e.type === 'F') lo[e.chan] = 6; // I handed over a Liberal and they enacted Fascist
+            if (e.chan === me && e.hc && e.hc.length === 2 && e.hc[0] === 'F' && e.hc[1] === 'F' && e.type === 'F' && S.roles[me] === 'L') { // handed two Fascists: draw odds decide how guilty the President is
+              lo[e.pres] += 0.9; // handed two Fascists: the draw was either unlucky or rigged
+            }
+          }
+        } else if (e.k === 'inv') {
+          invd.add(e.target);
+          if (e.pres === me && priv) lo[e.target] = e.real === 'F' ? 6 : -6;
+          else if (e.claim) { const w = 1 - sg(lo[e.pres]); lo[e.target] += e.claim === 'F' ? 2.2 * w : -1.4 * w; }
+        }
+      }
+      return { lo, cleared, invd };
+    };
+    const pubR = run(false), prR = run(true);
+    const pub = pubR.lo.map(sg), s = prR.lo.map(sg);
+    for (let i = 0; i < N; i++) { const k = known(S, me, i); if (k) { s[i] = k === 'L' ? 0.001 : 0.999; } }
+    s[me] = S.roles[me] === 'L' ? 0.001 : 0.999;
+    for (let i = 0; i < N; i++) if (!S.alive[i]) { s[i] = pub[i] = 0.5; }
+    const hit = Array(N).fill(0); let tot = 0;
+    for (let i = 0; i < N; i++) {
+      if (!S.alive[i] || prR.cleared.has(i)) continue; const k = known(S, me, i);
+      hit[i] = k ? (k === 'H' ? 1 : 0) : i === me ? 0 : s[i] * s[i]; tot += hit[i];
+    }
+    if (tot > 0) for (let i = 0; i < N; i++) hit[i] /= tot;
+    return { s, pub, hit, cleared: prR.cleared, invd: prR.invd, prior: sg(prior) };
+  }
+
+  const others = (S, me) => [...Array(S.N).keys()].filter((i) => i !== me && S.alive[i]);
+  const isTeam = (S, me, i) => known(S, me, i) === 'F' || known(S, me, i) === 'H';
+
+  /* ---------- voting ---------- */
+  function vote(S, me, p, c, rf) {
+    const role = S.roles[me], B = beliefs(S, me), tr = S.tracker, j = (rf() - 0.5);
+    if (role === 'L') {
+      const mine = me === p || me === c, mem = [p, c].filter((x) => x !== me);
+      if (S.fas >= 3 && c !== me && !B.cleared.has(c) && B.hit[c] > (tr >= 2 ? 3 : 1.25) / S.alive.filter(Boolean).length) return false; // could be Hitler
+      if (mem.some((x) => B.s[x] > 0.82 && tr < 2)) return false;
+      let m = mem.length === 2 ? B.s[p] * 0.4 + B.s[c] * 0.6 : B.s[mem[0]];
+      let margin = B.prior + 0.06 + (tr === 1 ? 0.08 : tr >= 2 ? 0.3 : 0) + (mine ? 0.12 : 0);
+      return m + j * 0.2 < margin;
+    }
+    const team = (x) => x !== me && isTeam(S, me, x), self = me === p || me === c;
+    if (S.fas >= 3 && S.roles[c] === 'H') return true; // Hitler Chancellor wins the game
+    const allyIn = team(p) || team(c);
+    if (self) return rf() < 0.95;
+    if (allyIn) { const ally = team(c) ? c : p; if (S.fas < 3 && B.pub[ally] > 0.8 && rf() < 0.35) return false; return rf() < 0.92; }
+    // an all-Liberal government: Fascists block it, but sometimes wave one through to look reasonable
+    const cover = role === 'H' ? (S.fas < 3 ? 0.4 : 0.2) : S.fas < 2 ? 0.2 : 0.08;
+    return rf() < (tr >= 2 ? Math.max(cover, 0.3) : cover);
+  }
+
+  /* ---------- nominations ---------- */
+  function nominate(S, me, cand, rf) {
+    const role = S.roles[me], B = beliefs(S, me); let best = cand[0], bs = -1e9;
+    for (const c of cand) {
+      let sc;
+      if (role === 'L') {
+        sc = -B.s[c] + (S.fas >= 3 ? (B.cleared.has(c) ? 0.6 : -B.hit[c] * 1.2) : 0) + (B.invd.has(c) && B.s[c] < 0.2 ? 0.25 : 0);
+      } else {
+        const ally = isTeam(S, me, c), hitler = S.roles[c] === 'H';
+        if (role === 'H') sc = (1 - B.pub[c]) + (ally ? (S.fas >= 3 ? 0.25 : -0.2) : 0);
+        else sc = (1 - B.pub[c]) * 0.6 + (ally ? (B.pub[c] < 0.6 ? 0.35 : -0.15) : 0) + (hitler && S.fas >= 3 && B.pub[c] < 0.75 ? 2 : 0);
+      }
+      sc += (rf() - 0.5) * 0.12;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best;
+  }
+
+  /* ---------- policy play. Hands are arrays of 'L' / 'F'. ---------- */
+  function discard(S, me, hand, chan, rf) {
+    const role = S.roles[me], iF = hand.indexOf('F'), iL = hand.indexOf('L');
+    if (role === 'L') return iF >= 0 ? iF : 0;
+    const cover = role === 'H' ? (S.fas < 3 ? 0.3 : 0.1) : S.fas < 2 ? 0.12 : 0.03, ally = isTeam(S, me, chan);
+    if (iL >= 0 && iF >= 0 && !ally && rf() < cover) return iF; // pass a Liberal along to look clean
+    return iL >= 0 ? iL : 0;
+  }
+  function enact(S, me, hand, pres, canVeto, rf) { // returns the index to enact, or -1 = propose a veto
+    const role = S.roles[me], iF = hand.indexOf('F'), iL = hand.indexOf('L');
+    if (role === 'L') { if (iL >= 0) return iL; return canVeto && rf() < 0.85 ? -1 : 0; }
+    if (canVeto && iF < 0 && rf() < (isTeam(S, me, pres) ? 0.9 : 0.6)) return -1;
+    if (iF < 0) return 0; if (iL < 0) return iF;
+    const cover = role === 'H' ? (S.fas < 3 ? 0.25 : 0.05) : S.fas < 2 ? 0.1 : 0; // sneaky
+    if (S.N % 2 === 0) { /* fewer liberals to hide among: more reckless */ }
+    return rf() < cover ? iL : iF;
+  }
+  function vetoAgree(S, me, hand, rf) {
+    const role = S.roles[me], bothF = hand.every((x) => x === 'F'), bothL = hand.every((x) => x === 'L');
+    if (role === 'L') return bothF || (!bothL && rf() < 0.05);
+    return bothL || (!bothF && rf() < 0.05);
+  }
+
+  /* ---------- powers ---------- */
+  function target(S, me, kind, cand, rf) {
+    const role = S.roles[me], B = beliefs(S, me); let best = cand[0], bs = -1e9;
+    for (const c of cand) {
+      let sc;
+      if (kind === 'inv') {
+        if (role === 'L') sc = B.s[c] * (1 - 0.6 * (B.s[c] > 0.9 ? 1 : 0)) - (B.invd.has(c) ? 0.5 : 0);
+        else sc = isTeam(S, me, c) ? -1 : (1 - B.pub[c]) * 0.7 + 0.1 - (B.invd.has(c) ? 0.5 : 0); // a Liberal everyone trusts
+      } else if (kind === 'special') {
+        sc = role === 'L' ? -B.s[c] : (isTeam(S, me, c) ? (S.fas >= 3 && S.roles[c] === 'H' && B.pub[c] < 0.7 ? 2 : 0.6 - B.pub[c]) : -1 + (1 - B.pub[c]) * 0.3);
+      } else { // execution
+        if (role === 'L') sc = S.fas >= 3 ? B.hit[c] + B.s[c] * 0.2 : B.s[c];
+        else sc = isTeam(S, me, c) ? -3 : (1 - B.pub[c]) + (B.invd.has(c) ? 0.05 : 0); // shoot the Liberal most likely to be believed
+      }
+      sc += (rf() - 0.5) * 0.08;
+      if (sc > bs) { bs = sc; best = c; }
+    }
+    return best;
+  }
+  /* what the President announces after an investigation: 'L' or 'F' */
+  function claimInv(S, me, tg, rf) {
+    const role = S.roles[me], real = party(S.roles[tg]);
+    if (role === 'L') return real;
+    if (role === 'H') { const first = !S.hist.some((e) => e.k === 'inv'); return S.N >= 9 && first ? (real === 'L' ? 'F' : 'L') : 'L'; }
+    if (isTeam(S, me, tg)) return 'L';
+    return rf() < 0.8 ? 'F' : 'L';
+  }
+
+  const Brain = { beliefs, vote, nominate, discard, enact, vetoAgree, target, claimInv, known, nFas };
+  root.Brain = Brain;
+  if (typeof module !== 'undefined') module.exports = Brain;
+})(typeof window !== 'undefined' ? window : globalThis);

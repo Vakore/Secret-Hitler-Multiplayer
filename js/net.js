@@ -24,7 +24,7 @@
       ws.onopen = () => { N.connected = true; lastPong = now(); clearInterval(timer); const pg = () => { if (now() - lastPong > deadAfter) return halfOpen(ws); N.send({ t: 'ping', ts: now() }); }; onOpen(); pg(); timer = setInterval(pg, pingEvery); };
       ws.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (x) { return; }
-        if (m.t === 'welcome') { N.id = m.id; if (m.token) N.token = m.token; if (m.name) N.name = m.name; }
+        if (m.t === 'welcome') { N.botrelay = !!m.botrelay; N.id = m.id; if (m.token) N.token = m.token; if (m.name) N.name = m.name; }
         else if (m.t === 'rejoin') N.rejoinInfo = m.info || null;
         else if (m.t === 'start') N.rejoinInfo = null;
         else if (m.t === 'pong') { lastPong = now(); tries = 0; const p = now() - m.ts; N.ping = N.ping == null ? Math.round(p) : Math.round(N.ping * 0.6 + p * 0.4); }

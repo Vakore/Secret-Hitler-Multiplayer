@@ -31,10 +31,16 @@
   function beliefs(S, me) {
     const N = S.N, nf = nFas(N), prior = lg(clamp(nf / N, 0.05, 0.9));
     const run = (priv) => {
-      const lo = Array(N).fill(prior); let fasNow = 0; const cleared = new Set(), invd = new Set();
+      const lo = Array(N).fill(prior); let fasNow = 0, lastPeek = null; const cleared = new Set(), invd = new Set();
       for (const e of S.hist) {
         if (e.k === 'gov') { if (e.ok && fasNow >= 3) cleared.add(e.chan); }
-        else if (e.k === 'chaos') { if (e.type === 'F') fasNow++; }
+        else if (e.k === 'chaos') { if (e.type === 'F') fasNow++; lastPeek = null; }
+        else if (e.k === 'peek') lastPeek = e;
+        else if (e.k === 'say') { // a human's table talk
+          if (!S.alive[e.who]) continue;
+          if (e.t === 'acc') { if (priv && e.target === me && S.roles[me] === 'L' && e.claim === 'F') lo[e.who] += 2; else { const w = 1 - sg(lo[e.who]); lo[e.target] += e.claim === 'L' ? -0.8 * w : 1.2 * w; } }
+          else if (e.t === 'self') lo[e.who] += e.claim === 'L' ? -0.25 : 1.5;
+        }
         else if (e.k === 'enact') {
           if (!e.type) continue; // a vetoed government: nothing was enacted
           if (e.type === 'F') { lo[e.chan] += 0.8; lo[e.pres] += 0.45; fasNow++; } else { lo[e.chan] -= 1.1; lo[e.pres] -= 0.7; }
@@ -51,10 +57,18 @@
           else if (priv && e.target === me && S.roles[me] === 'L' && e.claim === 'F') lo[e.pres] = 6; // they called ME a Fascist, so they lie
           else if (e.claim) { const w = 1 - sg(lo[e.pres]); lo[e.target] += e.claim === 'F' ? 2.2 * w : -1.4 * w; if (e.claim === 'F') lo[e.pres] += 0.9 * (1 - sg(lo[e.target])); }
         } else if (e.k === 'claim') { // what the President and Chancellor said about the cards: if the stories differ, one of them lies
-          if (e.pr == null || e.cr == null || e.pr === e.cr) continue;
-          if (priv && e.pres === me && S.roles[me] === 'L') lo[e.chan] = 6; // I know what I passed
-          else if (priv && e.chan === me && S.roles[me] === 'L') lo[e.pres] = 6; // I know what I received
-          else { const a = sg(lo[e.pres]), b = sg(lo[e.chan]), t = a + b || 1; lo[e.pres] += (1.9 * a) / t + 0.2; lo[e.chan] += (1.9 * b) / t + 0.2; }
+          const clash = (x, y, truthA, truthB) => { // x and y are seats whose stories differ; truthA/B: seat I know to be honest
+            if (priv && S.roles[me] === 'L' && x === me) lo[y] = 6; else if (priv && S.roles[me] === 'L' && y === me) lo[x] = 6;
+            else { const a = sg(lo[x]), b = sg(lo[y]), t = a + b || 1; lo[x] += (1.9 * a) / t + 0.2; lo[y] += (1.9 * b) / t + 0.2; }
+          };
+          if (lastPeek && e.pd && lastPeek.pres !== e.pres) { // the next President saw exactly the cards the peek revealed
+            const mine = priv && S.roles[me] === 'L';
+            if (mine && lastPeek.pres === me) { if (e.pd !== lastPeek.real) lo[e.pres] = 6; }
+            else if (mine && e.pres === me && e.hd) { if (e.hd !== lastPeek.claim) lo[lastPeek.pres] = 6; }
+            else if (e.pd !== lastPeek.claim) clash(lastPeek.pres, e.pres);
+          }
+          lastPeek = null;
+          if (e.pr != null && e.cr != null && e.pr !== e.cr) clash(e.pres, e.chan);
         }
       }
       return { lo, cleared, invd };
@@ -179,7 +193,35 @@
     if (S.roles[me] !== 'L' && recv.includes('L') && enacted === 'F' && !isTeam(S, me, pres) && rf() < 0.7) r = 'FF';
     return { recv: r };
   }
-  const Brain = { claimPres, claimChan, beliefs, vote, nominate, discard, enact, vetoAgree, target, claimInv, known, nFas };
+  /* what the President says the top three cards were after a policy peek (5-6 players). Fascists hide Liberal policies from a non-teammate. */
+  function claimPeek(S, me, top, nextPres, rf) {
+    const t = str(top);
+    if (S.roles[me] !== 'L' && top.includes('L') && !isTeam(S, me, nextPres) && rf() < 0.6) return 'FFF';
+    return t;
+  }
+  /* ---- table talk: understands a few fixed phrases (no opinions, only the same facts bots state) ----
+     "Bob is a liberal / fascist / hitler", "I checked Bob: fascist", "I am liberal", "I drew FFL", "I passed FL", "I got LF" / "I was handed LF", "top three FLL" */
+  const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function parseChat(text, names) {
+    const t = ' ' + String(text).toLowerCase().replace(/[“”"'`]/g, '').replace(/\s+/g, ' ') + ' ', out = [];
+    const cl = (w) => (/^(lib|liberal|libby|lib\.|l)$/.test(w) ? 'L' : 'F');
+    const order = names.map((n, g) => [n && String(n).toLowerCase().replace(/ \(away\)| \(dead\)/g, ''), g]).filter(([n]) => n).sort((a, b) => b[0].length - a[0].length);
+    const role = '(liberal|libby|lib|fascist|facist|fash|fas|hitler)';
+    for (const [n, g] of order) {
+      const e = esc(n);
+      let m = t.match(new RegExp('\\b' + e + '\\b[ ,:=-]*(?:is |was |seems |looks |has been |came back |checked |investigated )*(?:a |the |100% |definitely |totally |100 )*' + role + '\\b'));
+      if (!m) m = t.match(new RegExp('(?:investigated|inspected|checked|looked at) ' + e + '\\b[^.!?]{0,24}?\\b' + role + '\\b'));
+      if (m) { out.push({ t: 'acc', target: g, claim: cl(m[1]) }); break; }
+    }
+    if (!out.length) { const m = t.match(new RegExp(' i(?: am|m|\'m| a)? (?:a |definitely |totally )?' + role + '\\b')); if (m) out.push({ t: 'self', claim: cl(m[1]) }); }
+    const d = t.match(/(?:drew|drawn|draw|saw) ([lf]{3})\b/), pa = t.match(/(?:passed|gave|sent|pass) (?:you |him |her |them )?([lf]{2})\b/), rc = t.match(/(?:got|received|was handed|was given|handed me|had|recv) ([lf]{2})\b/), pk = t.match(/(?:peek(?:ed)?|top (?:three|3|cards)|top is|top are)[^lf]{0,16}\b([lf]{3})\b/);
+    const so = (x) => x.toUpperCase().split('').sort().join('');
+    if (d || pa) out.push({ t: 'cards', drawn: d ? so(d[1]) : null, passed: pa ? so(pa[1]) : null });
+    if (rc) out.push({ t: 'cards', recv: so(rc[1]) });
+    if (pk) out.push({ t: 'peek', claim: so(pk[1]) });
+    return out;
+  }
+  const Brain = { parseChat, claimPeek, claimPres, claimChan, beliefs, vote, nominate, discard, enact, vetoAgree, target, claimInv, known, nFas };
   root.Brain = Brain;
   if (typeof module !== 'undefined') module.exports = Brain;
 })(typeof window !== 'undefined' ? window : globalThis);

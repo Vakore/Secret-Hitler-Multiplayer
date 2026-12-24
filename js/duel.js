@@ -185,8 +185,8 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const leaderG = () => { for (let g = 0; g < (SY ? SY.K : 0); g++) if (!goneG.has(g)) return g; return -1; };
     const sendEv = (ev) => { acts.set(`${ev.k}|${ev.r}|${ev.g}`, ev.v); outbox.push(ev); Net.send({ t: 'g', e: ev }); };
     /* a player who dropped keeps their seat's decision for AWAY_MS (a refresh / reconnect should not lose the vote); a vote is also only filled in by a bot once every other present human has voted */
-    const botMayAct = (w) => { if (Date.now() - (goneAt.get(w.ev.g) || 0) < AWAY_MS) return false; if (w.ev.k === 'vote') for (let g = 0; g < SY.K; g++) if (g !== w.ev.g && !goneG.has(g) && !acts.has(`vote|${w.ev.r}|${g}`)) return false; return true; };
-    function checkFallback() { if (!SY || leaderG() !== SY.me) return; for (const w of waiters) if (!w.sent && goneG.has(w.ev.g) && !acts.has(w.key) && botMayAct(w)) { w.sent = true; sendEv(Object.assign({}, w.ev, { v: w.bot(), bot: 1 })); resolveWaiters(); } }
+    const botMayAct = (w) => { if (w.ev.g >= SY.K) return true; if (Date.now() - (goneAt.get(w.ev.g) || 0) < AWAY_MS) return false; if (w.ev.k === 'vote') for (let g = 0; g < SY.K; g++) if (g !== w.ev.g && !goneG.has(g) && !acts.has(`vote|${w.ev.r}|${g}`)) return false; return true; };
+    function checkFallback() { if (!SY || leaderG() !== SY.me) return; for (const w of waiters) if (!w.sent && (goneG.has(w.ev.g) || w.ev.g >= SY.K) && !acts.has(w.key) && botMayAct(w)) { w.sent = true; sendEv(Object.assign({}, w.ev, { v: w.bot(), bot: 1 })); resolveWaiters(); } }
     function resolveWaiters() { for (let i = waiters.length - 1; i >= 0; i--) if (acts.has(waiters[i].key)) { const w = waiters.splice(i, 1)[0]; w.res(acts.get(w.key)); } }
     function applyEv(ev) {
       if (ev.k === 'gone') { goneG.add(ev.g); goneAt.set(ev.g, replaying ? Date.now() - AWAY_MS : Date.now()); } else if (ev.k === 'back') { goneG.delete(ev.g); goneAt.delete(ev.g); } else { const key = `${ev.k}|${ev.r}|${ev.g}`; if (!acts.has(key)) acts.set(key, ev.v); }
@@ -201,7 +201,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     async function decide(kind, p, ask, bot) {
       if (!SY) { if (H(p)) return ask(); await choose(p, [], ''); return bot(); }
       const gp = toG(p), r = G.round, key = `${kind}|${r}|${gp}`;
-      if (gp >= SY.K) { await choose(p, [], ''); return bot(); }
+      if (gp >= SY.K) { await choose(p, [], ''); if (!Net.botrelay) return bot(); return waitAct(key, { k: kind, r, g: gp }, bot); } // bot seat: the lowest-numbered present human decides for it (it may have heard chat) and the decision is logged like any other
       if (p === 0) { if (acts.has(key)) return acts.get(key); endFF(); const v = await ask(); sendEv({ k: kind, r, g: gp, v }); return v; }
       const b = bots[p]; b.pitch = 0.3; const v = await waitAct(key, { k: kind, r, g: gp }, bot); b.pitch = 0.05; return v;
     }
@@ -403,7 +403,7 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       await tossFrom(Q, other, fan2, pileTop(G.discard, DISC), { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, down: true }); G.discard.push(other.type); dropItem(other);
       const idx = enact.type === 'L' ? G.lib : G.fas; G.focus = P;
       await tossFrom(Q, enact, fan2, boardSlot(enact.type, idx), { yaw: Math.PI, tilt: Math.PI / 2, flip: 0, arc: 0.35 });
-      G.bh.push({ k: 'enact', pres: toG(P), chan: toG(Q), type: enact.type, hc: rest2.map((c) => c.type), votes: G.lastVotes }); dropItem(enact); if (enact.type === 'L') G.lib++; else G.fas++; await enactType(enact.type); if (await checkWin()) return;
+      G.bh.push({ k: 'enact', pres: toG(P), chan: toG(Q), type: enact.type, hd: drawn.slice().sort().join(''), hc: rest2.map((c) => c.type), votes: G.lastVotes }); dropItem(enact); if (enact.type === 'L') G.lib++; else G.fas++; await enactType(enact.type); if (await checkWin()) return;
       say('result', `${enact.type === 'L' ? 'Liberal' : 'Fascist'} policy enacted`); $('result').className = 'on ' + (enact.type === 'L' ? 'good' : 'bad'); await wait(1.2); $('result').className = '';
       await claimsPhase(P, Q, drawn, rest2.map((c) => c.type), enact.type);
       if (enact.type === 'F' && POW[G.fas - 1]) await power(POW[G.fas - 1]);
@@ -412,11 +412,11 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const fmtC = (str) => str.split('').map((c) => `<b style="color:${c === 'L' ? '#6bf' : '#f66'}">${c}</b>`).join('');
     const talk = async (html, sec) => { say('prompt', html, true); G.history.push(html.replace(/<[^>]+>/g, '')); $('history').innerHTML = G.history.slice(-8).join('<br>'); await wait(sec); };
     async function claimsPhase(P, Q, drawn, passed, type) {
-      const gP = toG(P), gQ = toG(Q), S = bsnap(), ev = { k: 'claim', pres: gP, chan: gQ, pr: null, cr: null, enacted: type };
-      if (isBotG(gP)) { const c = Brain.claimPres(S, gP, drawn, passed, gQ, brf('cp', P)); ev.pr = c.passed; await talk(`${NAME[P]}: &ldquo;I drew ${fmtC(c.drawn)} and passed ${fmtC(c.passed)}.&rdquo;`, 2.4); }
+      const gP = toG(P), gQ = toG(Q), S = bsnap(), ev = { k: 'claim', pres: gP, chan: gQ, pr: null, cr: null, pd: null, enacted: type }; G.bh.push(ev);
+      if (isBotG(gP)) { const c = Brain.claimPres(S, gP, drawn, passed, gQ, brf('cp', P)); ev.pr = c.passed; ev.pd = c.drawn; await talk(`${NAME[P]}: &ldquo;I drew ${fmtC(c.drawn)} and passed ${fmtC(c.passed)}.&rdquo;`, 2.4); }
       if (isBotG(gQ)) { const c = Brain.claimChan(S, gQ, passed, type, gP, brf('cc', Q)); ev.cr = c.recv; await talk(`${NAME[Q]}: &ldquo;I was handed ${fmtC(c.recv)} and enacted a ${type === 'L' ? 'Liberal' : 'Fascist'} policy.&rdquo;`, 2.4); }
       if (ev.pr && ev.cr && ev.pr !== ev.cr) { Sound.play('failed'); await talk(`&#9888; ${NAME[P]} and ${NAME[Q]} tell different stories - one of them is lying`, 2.2); }
-      G.bh.push(ev); say('prompt', '', false);
+      say('prompt', '', false);
     }
     /* ---------- presidential powers ---------- */
     const POW = N <= 6 ? [0, 0, 'peek', 'kill', 'kill'] : N <= 8 ? [0, 'invest', 'special', 'kill', 'kill'] : ['invest', 'invest', 'special', 'kill', 'kill'];
@@ -445,6 +445,11 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
       cs.forEach((c) => { release(c); c.peekIdx = null; }); armRest(P, 1, 0.6);
       await Promise.all(cs.map(async (c, k) => { await wait(k * 0.1); await fly(c, [DECK[0], PB + 0.0012 + CT * (G.deck.length + 1.5 + (2 - k)), DECK[1]], 0.7, { yaw: Math.PI, tilt: Math.PI / 2, flip: 1, arc: 0.2 }); }));
       Sound.play('place'); cs.forEach(dropItem);
+      if (isBotG(toG(P))) { // a bot President says what the top three were (a Fascist may lie)
+        const gP = toG(P), nx = nextAlive(G.reg), claim = Brain.claimPeek(bsnap(), gP, top, toG(nx), brf('pkc', P));
+        G.bh.push({ k: 'peek', pres: gP, claim, real: top.slice().sort().join(''), next: toG(nx) });
+        await talk(`${NAME[P]}: &ldquo;I peeked at the top three: ${fmtC(claim)}.&rdquo;`, 2.4); say('prompt', '', false);
+      }
     }
     async function investPower(P) {
       const t = await pickTarget(P, 'Investigate loyalty &nbsp;·&nbsp; click a player', (i) => !G.inv.has(i), 'inv'); G.inv.add(t); { const gP = toG(P), gt = toG(t); G.bh.push({ k: 'inv', pres: gP, target: gt, real: G.roles[t] === 'L' ? 'L' : 'F', claim: isBotG(gP) ? Brain.claimInv(bsnap(), gP, gt, brf('claim', P)) : null }); G.lastInv = G.bh[G.bh.length - 1]; } G.focus = t; say('prompt', `${NAME[P]} investigates ${NAME[t]}`);
@@ -704,23 +709,39 @@ const hashS = (t) => { let h = 2166136261 >>> 0; for (let i = 0; i < t.length; i
     const BOTSAY = ['Hmm.', 'I am definitely liberal.', 'Vote JA, trust me.', 'That felt suspicious.', 'Who drew the policies?', 'Not me!', 'Interesting choice...', 'Just a bot, sorry.'];
     function addChat(who, text) {
       const d = document.createElement('div'); d.className = 'line'; const b = document.createElement('b'); b.textContent = who + ': '; d.append(b, document.createTextNode(text)); chatLog.appendChild(d);
-      while (chatLog.children.length > 40) chatLog.removeChild(chatLog.firstChild); chatLog.scrollTop = 1e6; setTimeout(() => d.classList.add('old'), 9000);
+      while (chatLog.children.length > 40) chatLog.removeChild(chatLog.firstChild); chatLog.scrollTop = 1e6; setTimeout(() => d.classList.add('old'), 9000); return d;
     }
+    /* the bots listen to a few fixed phrases (see Brain.parseChat); a small check mark shows the message was understood */
+    function hearChat(g, text) {
+      if (!G.bh || !G.alive[toL(g)] || (SY && !Net.botrelay)) return false;
+      const evs = Brain.parseChat(text, Array.from({ length: N }, (_, x) => (toL(x) === 0 && SY ? SY.gnames[SY.me] : NAME[toL(x)]))); if (!evs.length) return false;
+      for (const e of evs) {
+        if (e.t === 'cards') {
+          const c = G.bh.slice().reverse().find((x) => x.k === 'claim' && (x.pres === g || x.chan === g)); if (!c) continue;
+          const had = c.pr && c.cr && c.pr !== c.cr;
+          if (c.pres === g) { if (e.drawn) c.pd = e.drawn; if (e.passed) c.pr = e.passed; } if (c.chan === g && e.recv) c.cr = e.recv;
+          if (!had && c.pr && c.cr && c.pr !== c.cr) addChat('Table', `${NAME[toL(c.pres)]} and ${NAME[toL(c.chan)]} tell different stories`);
+        } else if (e.t === 'peek') G.bh.push({ k: 'peek', pres: g, claim: e.claim, real: null, next: -1 });
+        else G.bh.push(Object.assign({ k: 'say', who: g }, e));
+      }
+      return true;
+    }
+    const ackMark = (d) => { const a = document.createElement('span'); a.className = 'ack'; a.textContent = ' \u2713'; a.title = 'The bots understood this'; d.appendChild(a); };
     function openChat() { chatBox.classList.add('open'); chatIn.hidden = false; chatIn.value = ''; chatIn.focus(); IN.keys.clear(); }
     function closeChat() { chatIn.blur(); chatIn.hidden = true; chatBox.classList.remove('open'); }
     chatIn.addEventListener('keydown', (e) => {
       e.stopPropagation();
       if (e.key === 'Escape') { closeChat(); return; }
       if (e.key === 'Enter') {
-        const t = chatIn.value.trim(); closeChat(); if (!t) return; const dd = SY && !G.alive[0]; addChat(dd ? 'You (dead)' : 'You', t); Sound.play('click');
+        const t = chatIn.value.trim(); closeChat(); if (!t) return; const dd = SY && !G.alive[0]; const ld = addChat(dd ? 'You (dead)' : 'You', t); Sound.play('click'); const heard = !dd && G.alive[0] && hearChat(toG(0), t); if (heard) ackMark(ld);
         if (Net.connected && Net.lobby) Net.send({ t: 'chat', text: t, dead: dd });
-        else if (N > 1) { const bp = 1 + Math.floor(Math.random() * (N - 1)); setTimeout(() => { if (VOICE[bp].mute) return; addChat(NAME[bp], BOTSAY[Math.floor(Math.random() * BOTSAY.length)]); Sound.play('click'); }, 1200 + Math.random() * 1800); }
+        else if (N > 1 && !heard) { const bp = 1 + Math.floor(Math.random() * (N - 1)); setTimeout(() => { if (VOICE[bp].mute) return; addChat(NAME[bp], BOTSAY[Math.floor(Math.random() * BOTSAY.length)]); Sound.play('click'); }, 1200 + Math.random() * 1800); }
       }
     });
     chatIn.addEventListener('keyup', (e) => e.stopPropagation());
     $('chatbtn').addEventListener('click', openChat);
     addChat('Table', 'Press T to chat.');
-    Net.on('chat', (m) => { if (!inGame || m.id === Net.id) return; if (SY) { const g = SY.gids.indexOf(m.id); if (m.dead && G.alive[0]) return; } addChat(m.dead ? m.name + ' (dead)' : m.name, m.text); });
+    Net.on('chat', (m) => { if (!inGame || m.id === Net.id) return; if (SY) { const g = SY.gids.indexOf(m.id); if (m.dead && G.alive[0]) return; } const ld = addChat(m.dead ? m.name + ' (dead)' : m.name, m.text); if (SY && !m.dead) { const g = SY.gids.indexOf(m.id); if (g >= 0 && hearChat(g, m.text)) ackMark(ld); } });
     if (opt.mp && SY) { // players leaving / dropping mid-game: a bot takes the seat
       const gone = new Set(), off = new Set(), gids = SY.gids;
       Net.on('lobby', (m) => { const ps = m.lobby.players; for (let i = 1; i < N; i++) { const g = toG(i); if (g >= SY.K) continue; const nm = SY.gnames[g], pp = ps.find((x) => x.id === gids[g]);

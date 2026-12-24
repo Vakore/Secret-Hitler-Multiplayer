@@ -40,14 +40,15 @@ function game(N){
       if(ei<0){vetoUsed=true;const ag=Brain.vetoAgree(S,P,hand,rnd);if(ag){disc.push(...hand);S.tracker++;veto=true;S.hist.push({k:'enact',pres:P,chan:C,type:null,veto:true});if(S.tracker>=3){const t=draw(1)[0];enactPol(t);S.hist.push({k:'chaos',type:t});S.tracker=0;S.lastPres=S.lastChan=-1;if(w=win())return{w,why:'chaos',S};}}else ei=Math.max(0,hand.indexOf('F')>=0&&roles[C]!=='L'?hand.indexOf('F'):hand.indexOf('L'));}
       if(!veto){
         const t=hand[ei];disc.push(hand[1-ei]);enactPol(t);
-        S.hist.push({k:'enact',pres:P,chan:C,type:t,hp:null,hc,votes});
-        if(smart){const cp=Brain.claimPres(S,P,drawn,hc,C,rnd),cc=Brain.claimChan(S,C,hc,t,P,rnd);S.hist.push({k:'claim',pres:P,chan:C,pr:cp.passed,cr:cc.recv});}
+        S.hist.push({k:'enact',pres:P,chan:C,type:t,hd:drawn.slice().sort().join(''),hc,votes});
+        if(smart){const cp=Brain.claimPres(S,P,drawn,hc,C,rnd),cc=Brain.claimChan(S,C,hc,t,P,rnd);S.hist.push({k:'claim',pres:P,chan:C,pr:cp.passed,cr:cc.recv,pd:cp.drawn});}
         S.lastPres=P;S.lastChan=C;
         if(w=win())return{w,why:'policies',S};
         if(t==='F'&&POW[S.fas-1]){
           const pw=POW[S.fas-1];
           const t2=(kind)=>{const c=alive().filter(i=>i!==P);return smart?Brain.target(S,P,kind,c,rnd):c[Math.floor(R()*c.length)];};
-          if(pw==='invest'){const tg=t2('inv');const cl=smart?Brain.claimInv(S,P,tg,rnd):(roles[tg]==='L'?'L':'F');S.hist.push({k:'inv',pres:P,target:tg,claim:cl,real:roles[tg]==='L'?'L':'F'});}
+          if(pw==='peek'){if(deck.length<3){deck=sh(deck.concat(disc));disc=[];}const top=deck.slice(0,3),nx=(()=>{let j=presI;do{j=(j+1)%N;}while(!S.alive[j]);return j;})();const cl=smart?Brain.claimPeek(S,P,top,nx,rnd):'';S.hist.push({k:'peek',pres:P,claim:cl,real:top.slice().sort().join(''),next:nx});}
+          else if(pw==='invest'){const tg=t2('inv');const cl=smart?Brain.claimInv(S,P,tg,rnd):(roles[tg]==='L'?'L':'F');S.hist.push({k:'inv',pres:P,target:tg,claim:cl,real:roles[tg]==='L'?'L':'F'});}
           else if(pw==='special'){special=t2('special');}
           else if(pw==='kill'){const tg=t2('kill');S.alive[tg]=false;S.hist.push({k:'kill',pres:P,target:tg});if(roles[tg]==='H')return{w:'L',why:'killed',S};}
         }
